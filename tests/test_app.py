@@ -116,3 +116,15 @@ def test_admin_keys_generate_redeem_revoke():
     k2 = app.generate_access_key("revoke", days=30, max_uses=1)
     conn = app.db(); conn.execute("UPDATE access_keys SET revoked=1 WHERE id=?", (k2["id"],)); conn.commit()
     assert app.redeem_access_key(k2["key"])["error"] == "key revoked"
+
+def test_login_button_src_ui():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "static/netpass/index.html").read_text()
+    js = (root / "static/netpass/assets/js/app.js").read_text()
+    assert 'id="loginBtn"' in html and ">Login</span>" in html
+    assert "Login — Reveal My Access" in html
+    assert '<button id="revealBtn" type="submit" disabled' not in html
+    assert 'act === "login"' in js and '"/api/keys/redeem"' in js
+    assert 'location.href = "/admin"' in js
+    assert 'id="keysSlot"' in html  # My Keys src slot
