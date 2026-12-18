@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: nexa-cookie-miniapp
+    env: python
+    plan: free
+    region: oregon
+    buildCommand: "true"
+    startCommand: "python3 app.py"
+    healthCheckPath: /healthz
+    envVars:
+      - key: MINIAPP_AUTH_SECRET
+        sync: false
+      - key: ADMIN_IDS
+        value: "8550198013"
+      - key: ALLOW_DEMO
+        value: "0"
