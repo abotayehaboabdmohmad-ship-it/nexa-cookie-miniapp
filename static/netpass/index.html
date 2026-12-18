@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en" class="protect-media" style="color-scheme: dark;">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="theme-color" content="#0a0506">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/app-icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
+  <meta name="description" content="My NetPass — Unlock your access with your access key.">
+  <title>My NetPass</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="My NetPass">
+  <meta property="og:title" content="My NetPass">
+  <meta property="og:description" content="My NetPass — Unlock your access with your access key.">
+  <link rel="stylesheet" href="assets/css/site.css?v=8">
+  <link rel="stylesheet" href="assets/css/custom.css?v=8">
+<script src="https://telegram.org/js/telegram-web-app.js"></script></head>
+<body>
+<div id="root">
+  <div class="reference-redeem relative isolate min-h-screen w-full overflow-x-clip text-white">
+
+    <!-- backdrop -->
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#050505]">
+      <div class="absolute inset-0 opacity-[0.16]" style="background-image: linear-gradient(rgba(229, 9, 20, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(229, 9, 20, 0.05) 1px, transparent 1px); background-size: 52px 52px; mask-image: radial-gradient(black 30%, transparent 75%); -webkit-mask-image: radial-gradient(black 30%, transparent 75%);"></div>
+      <div class="absolute -top-40 -left-32 h-[38rem] w-[38rem] animate-drift-slow">
+        <div class="aurora-blob h-full w-full rounded-full transition-transform duration-1000 ease-out will-change-transform" style="background: radial-gradient(circle, rgba(178, 7, 16, 0.3), transparent 70%);"></div>
+      </div>
+      <div class="absolute -top-24 left-1/2 h-[26rem] w-[46rem] rounded-full transition-transform duration-1000 ease-out will-change-transform" style="background: radial-gradient(rgba(229, 9, 20, 0.12), rgba(255, 107, 107, 0.06) 45%, transparent 70%); transform: translateX(-50%);"></div>
+      <div class="absolute top-1/3 -right-40 h-[36rem] w-[36rem] animate-drift-slower">
+        <div class="aurora-blob h-full w-full rounded-full transition-transform duration-1000 ease-out will-change-transform" style="background: radial-gradient(circle, rgba(131, 6, 12, 0.22), transparent 70%);"></div>
+      </div>
+      <div class="aurora-blob absolute -bottom-40 left-1/3 h-[32rem] w-[32rem] rounded-full transition-transform duration-1000 ease-out will-change-transform" style="background: radial-gradient(circle, rgba(255, 70, 70, 0.16), transparent 70%);"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#050505]"></div>
+    </div>
+    <div id="emberField" aria-hidden="true" class="ember-field pointer-events-none fixed inset-0 -z-10 overflow-hidden"></div>
+    <div class="energy-ribbon energy-ribbon-left" aria-hidden="true"></div>
+    <div class="energy-ribbon energy-ribbon-right" aria-hidden="true"></div>
+
+    <!-- top bar -->
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 pt-4 min-[400px]:px-4 sm:px-8 sm:pt-5">
+      <button type="button" id="watchTutorial" class="wt-cta group inline-flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-xs font-semibold text-white sm:pr-4 sm:text-sm">
+        <span class="wt-cta-shine" aria-hidden="true"></span>
+        <span class="wt-cta-orb relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:h-9 sm:w-9">
+          <span class="wt-cta-ring" aria-hidden="true"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0" class="relative ml-0.5 text-[#e50914] transition-transform duration-300 group-hover:scale-110"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+        </span>
+        <span class="relative" data-t="watchTutorial">Watch Tutorial</span>
+      </button>
+
+      <div id="siteStatus" role="status" class="site-status site-status-on inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3 sm:pr-3.5">
+        <span class="site-status-orb flex h-9 w-9 items-center justify-center rounded-full">
+          <svg viewBox="0 0 92 90" width="26" height="26" class="site-gears shrink-0" aria-hidden="true">
+            <g transform="translate(32 32)"><g class="site-gear" style="animation-duration:8.4s;animation-direction:normal">
+              <path d="M21.00 0.00L25.93 1.87L25.49 5.10L20.24 5.59L18.92 9.11L22.56 12.93L20.76 15.66L15.81 13.82L13.09 16.42L14.71 21.44L11.91 23.11L8.25 19.31L4.67 20.47L3.95 25.70L0.70 25.99L-0.94 20.98L-4.67 20.47L-7.59 24.87L-10.65 23.72L-9.95 18.49L-13.09 16.42L-17.63 19.11L-19.88 16.75L-16.99 12.34L-18.92 9.11L-24.17 9.57L-25.18 6.47L-20.66 3.75L-21.00 0.00L-25.93 -1.87L-25.49 -5.10L-20.24 -5.59L-18.92 -9.11L-22.56 -12.93L-20.76 -15.66L-15.81 -13.82L-13.09 -16.42L-14.71 -21.44L-11.91 -23.11L-8.25 -19.31L-4.67 -20.47L-3.95 -25.70L-0.70 -25.99L0.94 -20.98L4.67 -20.47L7.59 -24.87L10.65 -23.72L9.95 -18.49L13.09 -16.42L17.63 -19.11L19.88 -16.75L16.99 -12.34L18.92 -9.11L24.17 -9.57L25.18 -6.47L20.66 -3.75Z M14 0A14 14 0 1 0 -14 0A14 14 0 1 0 14 0Z" fill-rule="evenodd" fill="url(#site-gear-fill)"></path>
+              <circle r="15.6" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8"></circle>
+            </g></g>
+            <g transform="translate(68 54)"><g class="site-gear" style="animation-duration:7.2s;animation-direction:reverse">
+              <path d="M16.00 0.00L19.93 1.67L19.47 4.57L15.22 4.94L13.86 8.00L16.42 11.41L14.58 13.69L10.71 11.89L8.00 13.86L8.52 18.10L5.78 19.15L3.33 15.65L0.00 16.00L-1.67 19.93L-4.57 19.47L-4.94 15.22L-8.00 13.86L-11.41 16.42L-13.69 14.58L-11.89 10.71L-13.86 8.00L-18.10 8.52L-19.15 5.78L-15.65 3.33L-16.00 0.00L-19.93 -1.67L-19.47 -4.57L-15.22 -4.94L-13.86 -8.00L-16.42 -11.41L-14.58 -13.69L-10.71 -11.89L-8.00 -13.86L-8.52 -18.10L-5.78 -19.15L-3.33 -15.65L-0.00 -16.00L1.67 -19.93L4.57 -19.47L4.94 -15.22L8.00 -13.86L11.41 -16.42L13.69 -14.58L11.89 -10.71L13.86 -8.00L18.10 -8.52L19.15 -5.78L15.65 -3.33Z M10.5 0A10.5 10.5 0 1 0 -10.5 0A10.5 10.5 0 1 0 10.5 0Z" fill-rule="evenodd" fill="url(#site-gear-fill)"></path>
+              <circle r="12.1" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8"></circle>
+            </g></g>
+            <g transform="translate(44 73)"><g class="site-gear" style="animation-duration:5.4s;animation-direction:normal">
+              <path d="M11.00 0.00L13.91 1.56L13.34 4.23L10.05 4.47L8.43 7.07L9.65 10.14L7.50 11.82L4.82 9.89L1.91 10.83L0.88 13.97L-1.85 13.88L-2.66 10.67L-5.50 9.53L-8.31 11.27L-10.34 9.44L-8.90 6.47L-10.34 3.76L-13.61 3.29L-13.99 0.59L-10.97 -0.77L-10.34 -3.76L-12.54 -6.22L-11.09 -8.54L-7.91 -7.64L-5.50 -9.53L-5.60 -12.83L-3.01 -13.67L-1.15 -10.94L1.91 -10.83L3.95 -13.43L6.49 -12.41L6.15 -9.12L8.43 -7.07L11.66 -7.75L12.94 -5.33L10.57 -3.03Z M7 0A7 7 0 1 0 -7 0A7 7 0 1 0 7 0Z" fill-rule="evenodd" fill="url(#site-gear-fill)"></path>
+              <circle r="8.6" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.8"></circle>
+            </g></g>
+            <defs><linearGradient id="site-gear-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"></stop><stop offset="100%" stop-color="#ffd9dc"></stop></linearGradient></defs>
+          </svg>
+        </span>
+        <span class="flex min-w-0 flex-col leading-tight">
+          <span class="flex items-center gap-1.5 text-[11px] font-semibold text-white sm:text-xs">
+            <span class="site-status-dot h-1.5 w-1.5 shrink-0 rounded-full"></span>
+            <span id="siteStatusText" class="truncate">Website Online</span>
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <!-- header -->
+    <header class="rd-head mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-4 min-[400px]:px-4 sm:px-8 sm:py-6">
+      <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div class="group relative inline-flex shrink-0 items-center justify-center" style="width:42px;height:42px;min-width:42px;">
+          <div class="absolute -inset-0.5 opacity-50 blur-[6px] transition-opacity duration-500 group-hover:opacity-80" style="border-radius:12.6px;background:rgba(0,72,255,0.7);"></div>
+          <img src="assets/img/netpass-logo.jpeg" alt="My NetPass" width="42" height="42" draggable="false" class="inline-block select-none object-cover relative max-w-none shrink-0 shadow-[0_0_0_1.5px_rgba(255,255,255,0.85),0_4px_12px_rgba(0,0,0,0.5)] transition-transform duration-500 group-hover:scale-105" style="width:42px;height:42px;border-radius:10.08px;">
+        </div>
+        <div class="font-display text-[17px] font-extrabold leading-[1.05] tracking-tight text-white sm:text-xl">
+          <div>My</div>
+          <div>Net<span class="text-gradient">Pass</span></div>
+        </div>
+      </div>
+
+      <div class="flex min-w-0 items-center gap-1 sm:gap-2">
+        <div class="relative flex items-center gap-1 sm:gap-1.5">
+          <button type="button" id="langQuick" aria-pressed="true" aria-label="English" title="English" class="lang-quick lang-quick-on">EN</button>
+          <button type="button" id="langTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Language" class="lang-trigger inline-flex items-center gap-1.5 rounded-full py-1.5 pl-2 pr-2 text-[11px] font-semibold tracking-[0.12em] text-white sm:pl-2.5 sm:text-xs">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe text-[#ff5a64]" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>EN<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down text-white/50 transition-transform duration-300" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+          </button>
+          <ul id="langMenu" role="listbox" aria-label="Language" class="lang-menu absolute right-0 top-[calc(100%+10px)] z-50 w-56 overflow-hidden rounded-2xl p-1.5" hidden>
+            <li class="lang-item" style="animation-delay:0ms;"><button type="button" role="option" aria-selected="false" data-lang="vi" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">VI</span><span class="min-w-0 flex-1 truncate font-medium">Tiếng Việt</span></button></li>
+            <li class="lang-item" style="animation-delay:22ms;"><button type="button" role="option" aria-selected="true" data-lang="en" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition lang-item-on text-white"><span class="lang-code lang-code-on inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">EN</span><span class="min-w-0 flex-1 truncate font-medium">English</span><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check shrink-0 text-[#ff5a64]"><path d="M20 6 9 17l-5-5"></path></svg></button></li>
+            <li class="lang-item" style="animation-delay:44ms;"><button type="button" role="option" aria-selected="false" data-lang="es" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">ES</span><span class="min-w-0 flex-1 truncate font-medium">Español</span></button></li>
+            <li class="lang-item" style="animation-delay:66ms;"><button type="button" role="option" aria-selected="false" data-lang="pt" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">PT</span><span class="min-w-0 flex-1 truncate font-medium">Português</span></button></li>
+            <li class="lang-item" style="animation-delay:88ms;"><button type="button" role="option" aria-selected="false" data-lang="fr" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">FR</span><span class="min-w-0 flex-1 truncate font-medium">Français</span></button></li>
+            <li class="lang-item" style="animation-delay:110ms;"><button type="button" role="option" aria-selected="false" data-lang="de" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">DE</span><span class="min-w-0 flex-1 truncate font-medium">Deutsch</span></button></li>
+            <li class="lang-item" style="animation-delay:132ms;"><button type="button" role="option" aria-selected="false" data-lang="ja" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">JA</span><span class="min-w-0 flex-1 truncate font-medium">日本語</span></button></li>
+            <li class="lang-item" style="animation-delay:154ms;"><button type="button" role="option" aria-selected="false" data-lang="ko" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">KO</span><span class="min-w-0 flex-1 truncate font-medium">한국어</span></button></li>
+            <li class="lang-item" style="animation-delay:176ms;"><button type="button" role="option" aria-selected="false" data-lang="hi" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">HI</span><span class="min-w-0 flex-1 truncate font-medium">हिन्दी</span></button></li>
+            <li class="lang-item" style="animation-delay:198ms;"><button type="button" role="option" aria-selected="false" data-lang="ar" class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition text-white/70 hover:bg-white/[0.06] hover:text-white"><span class="lang-code inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold tracking-[0.14em]">AR</span><span class="min-w-0 flex-1 truncate font-medium">العربية</span></button></li>
+          </ul>
+        </div>
+
+        <div class="relative">
+          <button type="button" id="helpBtn" data-action="chat-toggle" aria-label="Help" title="Help" class="group relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-muse-500/20 bg-white/5 text-red-400 backdrop-blur transition hover:border-red-400/60 hover:text-red-300 active:scale-95">
+            <video src="" autoplay loop playsinline preload="auto" aria-hidden="true" class="pointer-events-none h-full w-full rounded-full object-cover transition-transform duration-300 group-hover:scale-110"></video>
+          </button>
+          <div id="supportBackdrop" class="fixed inset-0 z-[60] bg-black/50 sm:hidden" style="display:none"></div>
+          <div id="supportHost"></div>
+        </div>
+
+        <button type="button" id="themeBtn" title="Switch to light mode" aria-label="Switch to light mode" class="inline-flex items-center justify-center rounded-full border transition focus:outline-none focus:ring-2 focus:ring-muse-500/40 border-muse-500/20 bg-white/5 p-2 text-muse-300 hover:border-muse-400/50 hover:text-muse-200">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
+        </button>
+
+        <button type="button" data-action="seller" aria-label="Seller" class="group inline-flex items-center gap-2 rounded-full border border-muse-500/20 bg-white/5 px-2.5 py-2 text-xs font-medium text-white/70 backdrop-blur transition hover:border-muse-400/50 hover:text-white min-[440px]:px-3 sm:px-4 sm:text-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muse-400"><path d="m18 16 4-4-4-4"></path><path d="m6 8-4 4 4 4"></path><path d="m14.5 4-5 16"></path></svg>
+          <span class="hidden min-[440px]:inline" data-t="seller">Seller</span>
+        </button>
+
+        <button type="button" data-action="admin" aria-label="Admin" class="group inline-flex items-center gap-2 rounded-full border border-muse-500/20 bg-white/5 px-2.5 py-2 text-xs font-medium text-white/70 backdrop-blur transition hover:border-muse-400/50 hover:text-white min-[440px]:px-3 sm:px-4 sm:text-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muse-400"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span class="hidden min-[440px]:inline" data-t="admin">Admin</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- main -->
+    <main id="main" class="mx-auto flex max-w-2xl flex-col items-center px-5 pb-24 pt-6 sm:px-8 sm:pt-10">
+
+      <!-- hero copy + pills -->
+      <div id="heroCopy" class="animate-fade-up text-center">
+        <div class="mb-2 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div class="portal-pill inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-medium text-muse-300 backdrop-blur">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muse-400"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></svg><span data-t="pillText">Premium 30 Days</span>
+          </div>
+          <div class="locked-pill relative inline-flex cursor-not-allowed select-none items-center gap-2 overflow-hidden rounded-full px-4 py-3 text-sm font-medium backdrop-blur" aria-disabled="true" title="Locked">
+            <span class="locked-pill-icon inline-flex">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </span>
+            <span class="locked-pill-text" data-t="lockedPillText">PREMIUM 12 MONTHS</span>
+            <span class="locked-pill-shine" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <!-- hero emblem -->
+        <div id="heroEmblem" class="emblem-stage">
+          <div class="emblem-cone" aria-hidden="true"></div>
+          <div class="emblem-pedestal" aria-hidden="true">
+            <span class="emblem-ripple"></span>
+            <span class="emblem-ripple emblem-ripple-delay"></span>
+          </div>
+          <svg class="emblem-ring emblem-ring-back" viewBox="0 0 400 120" aria-hidden="true">
+            <defs><linearGradient id="ring-back-base" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e50914" stop-opacity="0.1"></stop><stop offset="0.5" stop-color="#ff7d83" stop-opacity="0.9"></stop><stop offset="1" stop-color="#e50914" stop-opacity="0.1"></stop></linearGradient></defs>
+            <ellipse cx="200" cy="60" rx="190" ry="46" fill="none" stroke="url(#ring-back-base)" stroke-width="1.5"></ellipse>
+            <ellipse class="emblem-ring-streak" cx="200" cy="60" rx="190" ry="46" fill="none" pathLength="100"></ellipse>
+          </svg>
+          <div class="emblem-float">
+            <div class="gem">
+              <svg class="gem-svg" viewBox="0 0 200 180" aria-hidden="true">
+                <defs>
+                  <linearGradient id="gem-table" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffecec"></stop><stop offset="1" stop-color="#ff3d47"></stop></linearGradient>
+                  <linearGradient id="gem-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb6b9"></stop><stop offset="1" stop-color="#a8060f"></stop></linearGradient>
+                  <linearGradient id="gem-b" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e50914"></stop><stop offset="1" stop-color="#5a030a"></stop></linearGradient>
+                  <linearGradient id="gem-c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e62d38"></stop><stop offset="1" stop-color="#8a050d"></stop></linearGradient>
+                  <linearGradient id="gem-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f0610"></stop><stop offset="1" stop-color="#2a0104"></stop></linearGradient>
+                  <linearGradient id="gem-sweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0.35" stop-color="#fff" stop-opacity="0"></stop><stop offset="0.5" stop-color="#fff" stop-opacity="0.75"></stop><stop offset="0.65" stop-color="#fff" stop-opacity="0"></stop></linearGradient>
+                  <clipPath id="gem-clip"><polygon points="60,20 140,20 190,62 100,172 10,62"></polygon></clipPath>
+                </defs>
+                <polygon points="10,62 60,20 55,62" fill="url(#gem-a)"></polygon>
+                <polygon points="60,20 100,62 55,62" fill="url(#gem-c)"></polygon>
+                <polygon points="60,20 140,20 100,62" fill="url(#gem-table)"></polygon>
+                <polygon points="140,20 145,62 100,62" fill="url(#gem-b)"></polygon>
+                <polygon points="140,20 190,62 145,62" fill="url(#gem-c)"></polygon>
+                <polygon points="10,62 55,62 100,172" fill="url(#gem-d)"></polygon>
+                <polygon points="55,62 100,62 100,172" fill="url(#gem-b)"></polygon>
+                <polygon points="100,62 145,62 100,172" fill="url(#gem-a)"></polygon>
+                <polygon points="145,62 190,62 100,172" fill="url(#gem-d)"></polygon>
+                <polygon class="gem-flash" points="10,62 60,20 55,62" style="animation-delay:0s;"></polygon>
+                <polygon class="gem-flash" points="60,20 100,62 55,62" style="animation-delay:0.6s;"></polygon>
+                <polygon class="gem-flash" points="60,20 140,20 100,62" style="animation-delay:1.2s;"></polygon>
+                <polygon class="gem-flash" points="140,20 145,62 100,62" style="animation-delay:1.8s;"></polygon>
+                <polygon class="gem-flash" points="140,20 190,62 145,62" style="animation-delay:2.4s;"></polygon>
+                <polygon class="gem-flash" points="10,62 55,62 100,172" style="animation-delay:3s;"></polygon>
+                <polygon class="gem-flash" points="55,62 100,62 100,172" style="animation-delay:3.6s;"></polygon>
+                <polygon class="gem-flash" points="100,62 145,62 100,172" style="animation-delay:4.2s;"></polygon>
+                <polygon class="gem-flash" points="145,62 190,62 100,172" style="animation-delay:4.8s;"></polygon>
+                <g clip-path="url(#gem-clip)"><rect class="gem-sweep" x="-200" y="0" width="200" height="180" fill="url(#gem-sweep)"></rect></g>
+                <g class="gem-edges">
+                  <polygon points="10,62 60,20 55,62"></polygon><polygon points="60,20 100,62 55,62"></polygon><polygon points="60,20 140,20 100,62"></polygon><polygon points="140,20 145,62 100,62"></polygon><polygon points="140,20 190,62 145,62"></polygon><polygon points="10,62 55,62 100,172"></polygon><polygon points="55,62 100,62 100,172"></polygon><polygon points="100,62 145,62 100,172"></polygon><polygon points="145,62 190,62 100,172"></polygon><polygon points="60,20 140,20 190,62 100,172 10,62" class="gem-outline"></polygon>
+                </g>
+              </svg>
+              <div class="gem-logo" role="img" aria-label="My NetPass"><img src="assets/img/hero-galaxy-n.jpeg" alt="" draggable="false" class="gem-logo-img"></div>
+              <svg class="gem-sparkle gem-sparkle-a" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 L14 10 L24 12 L14 14 L12 24 L10 14 L0 12 L10 10 Z" fill="#fff2f2"></path></svg>
+              <svg class="gem-sparkle gem-sparkle-b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 L14 10 L24 12 L14 14 L12 24 L10 14 L0 12 L10 10 Z" fill="#fff2f2"></path></svg>
+              <svg class="gem-sparkle gem-sparkle-c" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 L14 10 L24 12 L14 14 L12 24 L10 14 L0 12 L10 10 Z" fill="#fff2f2"></path></svg>
+            </div>
+          </div>
+          <svg class="emblem-ring emblem-ring-front" viewBox="0 0 400 120" aria-hidden="true">
+            <defs><linearGradient id="ring-front-base" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e50914" stop-opacity="0.1"></stop><stop offset="0.5" stop-color="#ff7d83" stop-opacity="0.9"></stop><stop offset="1" stop-color="#e50914" stop-opacity="0.1"></stop></linearGradient></defs>
+            <ellipse cx="200" cy="60" rx="190" ry="46" fill="none" stroke="url(#ring-front-base)" stroke-width="1.5"></ellipse>
+            <ellipse class="emblem-ring-streak" cx="200" cy="60" rx="190" ry="46" fill="none" pathLength="100"></ellipse>
+          </svg>
+          <svg class="emblem-shard emblem-shard-a" viewBox="0 0 200 180" aria-hidden="true"><polygon points="60,20 140,20 190,62 10,62" fill="#ff9da1"></polygon><polygon points="60,20 140,20 100,62" fill="#ffe6e6"></polygon><polygon points="10,62 190,62 100,172" fill="#8f0610"></polygon><polygon points="100,62 190,62 100,172" fill="#5e030a"></polygon></svg>
+          <svg class="emblem-shard emblem-shard-b" viewBox="0 0 200 180" aria-hidden="true"><polygon points="60,20 140,20 190,62 10,62" fill="#ff9da1"></polygon><polygon points="60,20 140,20 100,62" fill="#ffe6e6"></polygon><polygon points="10,62 190,62 100,172" fill="#8f0610"></polygon><polygon points="100,62 190,62 100,172" fill="#5e030a"></polygon></svg>
+          <svg class="emblem-shard emblem-shard-c" viewBox="0 0 200 180" aria-hidden="true"><polygon points="60,20 140,20 190,62 10,62" fill="#ff9da1"></polygon><polygon points="60,20 140,20 100,62" fill="#ffe6e6"></polygon><polygon points="10,62 190,62 100,172" fill="#8f0610"></polygon><polygon points="100,62 190,62 100,172" fill="#5e030a"></polygon></svg>
+        </div>
+
+        <h1 class="font-display text-4xl font-bold leading-tight tracking-tight sm:text-6xl"><span class="text-white" data-t="headingStart">Unlock Your </span><span class="text-gradient" data-t="headingHighlight">Premium Access</span></h1>
+        <p class="mx-auto mt-4 max-w-md text-balance text-base text-white/60 sm:text-lg" data-t="subtitle">Enter your access key to instantly reveal your secure access card.</p>
+      </div>
+
+      <!-- dynamic area -->
+      <div class="mt-10 w-full animate-scale-in">
+
+        <!-- form view -->
+        <div data-view="form">
+          <form id="keyForm" class="glass-strong reward-card relative rounded-3xl p-6 shadow-premium sm:p-8" novalidate>
+            <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+              <div class="energy-edge absolute inset-x-0 top-0 z-10"></div>
+              <div class="absolute -top-24 -right-24 h-48 w-48 animate-drift-slow rounded-full bg-muse-500/15 blur-3xl"></div>
+              <div class="absolute -bottom-24 -left-24 h-48 w-48 animate-drift-slower rounded-full bg-accent-500/15 blur-3xl"></div>
+            </div>
+            <div class="mb-6 flex flex-col items-center text-center">
+              <div class="card-key relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl">
+                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-key-round text-muse-300"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>
+              </div>
+              <h2 class="font-display text-xl font-bold text-white" data-t="step1Title">Enter Access Key</h2>
+              <p class="mt-1.5 text-sm text-white/55" data-t="step1Description">Enter the access key provided to you to reveal your access card.</p>
+            </div>
+            <label for="promo-code" class="mb-3 flex items-center gap-2 text-sm font-medium text-white/80">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ticket text-muse-400"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2"></path><path d="M13 17v2"></path><path d="M13 11v2"></path></svg><span data-t="cdkKeyLabel">Access Key</span>
+            </label>
+            <input id="promo-code" type="text" placeholder="Enter your access key" autocomplete="off" autocorrect="off" spellcheck="false" class="neon-input relative z-10 w-full rounded-full border border-muse-500/15 bg-black/40 px-5 py-4 text-center font-mono text-lg tracking-[0.12em] text-white input-flame placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-white/30 transition focus:outline-none sm:text-xl">
+            <button id="revealBtn" type="submit" disabled class="glass-reveal group relative z-10 mx-auto mt-6 flex w-full items-center justify-center gap-3 rounded-full px-6 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed">
+              <span class="glass-reveal-shine" aria-hidden="true"></span>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check text-[#ff6b74]"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span data-t="verifyButtonLabel">Reveal My Access</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right text-[#ff6b74] transition-transform group-hover:translate-x-1"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+            </button>
+            <div class="relative z-10 mt-5 flex items-center justify-center gap-2 text-xs text-white/40">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock text-muse-400/70"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span data-t="step1FooterNote">Your access card appears instantly after verification</span>
+            </div>
+          </form>
+        </div>
+
+        <!-- loading view -->
+        <div data-view="loading" hidden>
+          <div class="glass-strong reward-card relative rounded-3xl p-8 text-center shadow-premium sm:p-10">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl card-key">
+              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="animate-spin text-muse-300"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+            </div>
+            <p class="mt-5 font-display text-lg font-bold text-white">Verifying...</p>
+          </div>
+        </div>
+
+        <!-- error view -->
+        <div data-view="error" hidden><div id="errorSlot"></div></div>
+
+        <!-- card view -->
+        <div data-view="card" hidden><div id="cardSlot" class="view-pad"></div></div>
+
+        <!-- my keys -->
+        <div id="keysSlot"></div>
+      </div>
+
+      <!-- tutorial -->
+      
+<section id="cookie-miniapp" class="mt-12 w-full scroll-mt-6">
+<style>
+.cm-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:18px;margin:14px 0;text-align:left}
+.cm-card label{display:block;font-size:13px;opacity:.75;margin:10px 0 6px}
+.cm-card input,.cm-card select,.cm-card textarea{width:100%;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:13px;font-size:16px}
+.cm-card textarea{min-height:120px}.cm-primary{width:100%;margin-top:14px;border:0;border-radius:14px;padding:14px;font-weight:800;color:#fff;background:linear-gradient(90deg,#e50914,#7c5cff);cursor:pointer}
+.cm-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cm-row button{border:0;border-radius:10px;padding:9px 12px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+.cm-pill{display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;margin:2px}
+.cm-url{opacity:.65;font-size:13px;word-break:break-all}.cm-link{border-top:1px solid rgba(255,255,255,.1);padding:12px 0}
+#cm-result{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.4);padding:12px;border-radius:14px}
+</style>
+<h2 style="font-size:28px;font-weight:900;text-align:center">🍪 Cookie Checker + Links</h2>
+<p style="text-align:center;opacity:.7">Check cookies masked, save/manage links, tags, status, export.</p>
+<div class="cm-card"><label>Service</label><select id="cm-service"></select>
+<label>Cookies (Netscape / JSON / Cookie header)</label><textarea id="cm-cookies" placeholder="Paste cookies here… values stay masked"></textarea>
+<button class="cm-primary" onclick="cmCheck()">⚡ Check cookies</button><pre id="cm-result">Ready.</pre></div>
+<div class="cm-card"><h3>➕ Save link</h3><label>Title</label><input id="cm-title" placeholder="My link">
+<label>URL</label><input id="cm-url" placeholder="https://…"><label>Tags</label><input id="cm-tags" placeholder="netflix, hits, tv">
+<label>Note</label><input id="cm-note" placeholder="Optional note"><button class="cm-primary" onclick="cmSave()">Save link</button></div>
+<div class="cm-card"><label>Search links/tags</label><input id="cm-search" oninput="cmLoad()" placeholder="Search…">
+<div class="cm-row"><button onclick="cmLoad()">Refresh</button><button onclick="cmExport()">Export</button></div><div id="cm-links"></div></div>
+</section>
+<section id="tutorial" class="mt-12 w-full scroll-mt-6">
+        <div class="mb-5 flex flex-col items-center text-center">
+          <span class="cx-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg><span data-t="tutorial">Tutorial</span>
+          </span>
+          <h2 class="mt-3 font-display text-2xl font-bold leading-tight text-white sm:text-[28px]"><span data-t="tutorialTitleA">How to use </span><span class="text-[#ff2a3a]" data-t="tutorialTitleB">your access</span></h2>
+          <p class="mt-2 max-w-sm text-sm leading-relaxed text-white/55" data-t="tutorialSubtitle">Watch the guide for your phone.</p>
+        </div>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+          <div class="cx-shell relative min-w-0 overflow-hidden rounded-[28px] p-4 sm:p-5">
+            <span class="cx-edge" aria-hidden="true"></span>
+            <div class="mb-4 flex items-center gap-3">
+              <span class="cx-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"></path><path d="M10 2c1 .5 2 2 2 5"></path></svg>
+              </span>
+              <div class="min-w-0">
+                <p class="truncate font-display text-base font-bold cx-t1" data-t="iosTitle">iOS Tutorial</p>
+                <p class="truncate text-xs cx-t3" data-t="iosSub">iPhone &amp; iPad</p>
+              </div>
+            </div>
+            <div class="tut-video relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
+              <video src="" controls controlslist="nodownload" disablepictureinpicture playsinline preload="metadata" class="absolute inset-0 h-full w-full bg-black object-contain"></video>
+              <div aria-live="polite" class="edu-notice pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-2.5 transition-all duration-700 sm:p-3 translate-y-0 opacity-100">
+                <span class="edu-notice-pill inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-white sm:text-xs">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#ff6b74]" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"></path><path d="M22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path></svg>
+                  <span class="truncate" data-t="eduNotice">FOR EDUCATIONAL PURPOSES ONLY</span>
+                </span>
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <button type="button" class="tut-btn tut-btn-primary group" data-tut="fullscreen">
+                <span class="tut-btn-chip" aria-hidden="true"><span class="icon-video relative inline-block shrink-0 overflow-hidden rounded-[8px] h-full w-full rounded-[inherit]"><img src="assets/img/tut-fullscreen.jpg" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover"></span></span>
+                <span class="truncate" data-t="fullScreen">Full screen</span>
+              </button>
+              <button type="button" class="tut-btn tut-btn-ghost group" data-tut="share">
+                <span class="tut-btn-chip" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg></span>
+                <span class="truncate" data-t="shareVideo">Share video</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cx-shell relative min-w-0 overflow-hidden rounded-[28px] p-4 sm:p-5">
+            <span class="cx-edge" aria-hidden="true"></span>
+            <div class="mb-4 flex items-center gap-3">
+              <span class="cx-glass flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
+              </span>
+              <div class="min-w-0">
+                <p class="truncate font-display text-base font-bold cx-t1" data-t="androidTitle">Android Tutorial</p>
+                <p class="truncate text-xs cx-t3" data-t="androidSub">Android phones</p>
+              </div>
+            </div>
+            <div class="tut-video relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
+              <video src="" controls controlslist="nodownload" disablepictureinpicture playsinline preload="metadata" class="absolute inset-0 h-full w-full bg-black object-contain"></video>
+              <div aria-live="polite" class="edu-notice pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-2.5 transition-all duration-700 sm:p-3 translate-y-0 opacity-100">
+                <span class="edu-notice-pill inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-white sm:text-xs">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-[#ff6b74]" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"></path><path d="M22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path></svg>
+                  <span class="truncate" data-t="eduNotice">FOR EDUCATIONAL PURPOSES ONLY</span>
+                </span>
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <button type="button" class="tut-btn tut-btn-primary group" data-tut="fullscreen">
+                <span class="tut-btn-chip" aria-hidden="true"><span class="icon-video relative inline-block shrink-0 overflow-hidden rounded-[8px] h-full w-full rounded-[inherit]"><img src="assets/img/tut-fullscreen.jpg" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover"></span></span>
+                <span class="truncate" data-t="fullScreen">Full screen</span>
+              </button>
+              <button type="button" class="tut-btn tut-btn-ghost group" data-tut="share">
+                <span class="tut-btn-chip" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg></span>
+                <span class="truncate" data-t="shareVideo">Share video</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="mt-12 w-full scroll-mt-6">
+        <div class="mb-5 flex flex-col items-center text-center">
+          <span class="cx-badge inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path></svg><span data-t="faqBadge">FAQ</span>
+          </span>
+          <h2 class="mt-3 font-display text-2xl font-bold leading-tight text-white sm:text-[28px]" data-t="faqTitle">Frequently asked questions</h2>
+        </div>
+        <div class="cx-shell relative overflow-hidden rounded-[28px] p-2 sm:p-3">
+          <span class="cx-edge" aria-hidden="true"></span>
+          <div id="faqSlot"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mx-auto max-w-6xl px-5 pb-8 text-center text-xs text-white/30 sm:px-8">
+      <p>© <span id="year">2026</span> <span data-t="siteName">My NetPass</span>. <span data-t="footerText">Your access is activated with your access key.</span></p>
+    </footer>
+  </div>
+</div>
+<script src="assets/js/config.js?v=10"></script>
+<script src="assets/js/app.js?v=10"></script>
+<script src="assets/js/miniapp.js?v=1"></script></body>
+</html>
