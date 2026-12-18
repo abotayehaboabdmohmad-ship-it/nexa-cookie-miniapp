@@ -19,10 +19,13 @@ DB_PATH = Path(os.environ.get("COOKIE_MINIAPP_DB", ROOT / "data.db"))
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 SERVICES = ["netflix", "generic"]  # src-only: My NetPass (Netflix) + generic cookies
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-MAX_ARCHIVE_FILES = 200
-MAX_FILE_BYTES = 1024 * 1024
-MAX_TOTAL_BYTES = 20 * 1024 * 1024
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+MAX_ARCHIVE_FILES = 5000          # cookie files checked per archive/request
+MAX_ARCHIVE_ENTRIES = 20000       # all entries, zip-bomb / central-dir guard
+MAX_FILE_BYTES = 2 * 1024 * 1024
+MAX_TOTAL_BYTES = 100 * 1024 * 1024   # bounded uncompressed total
+MAX_COMPRESSION_RATIO = 200       # uncompressed/compressed above this = bomb
+RATIO_GUARD_MIN_BYTES = 10 * 1024 * 1024
 COOKIE_EXTS = (".txt", ".json", ".cookie", ".cookies")
 NETFLIX_COOKIE_NAMES = {"netflixid", "securenetflixid", "nfvdid", "profilesnewsession"}
 
@@ -186,25 +189,31 @@ def check_netflix_cookies_text(filename, text):
 def _safe_name(name):
     return os.path.basename(str(name).replace("\\", "/")) or "file"
 
-def _check_entries(entries):
-    """entries: list of (name, bytes). Enforces limits, returns result dict."""
-    results, total = [], 0
-    for name, data in entries[:MAX_ARCHIVE_FILES]:
-        total += len(data)
-        if total > MAX_TOTAL_BYTES:
-            results.append({"file": _safe_name(name), "verdict": "unknown",
-                            "error": "archive uncompressed size limit exceeded",
-                            "cookies": 0, "netflix_cookies": 0, "masked": []})
-            break
-        if len(data) > MAX_FILE_BYTES:
-            results.append({"file": _safe_name(name), "verdict": "unknown",
-                            "error": "file too large (1MB limit)",
-                            "cookies": 0, "netflix_cookies": 0, "masked": []})
-            continue
-        text = data.decode("utf-8", "ignore")
-        results.append(check_netflix_cookies_text(_safe_name(name), text))
-    counts = {v: sum(1 for r in results if r["verdict"] == v)
-              for v in ("valid", "expired", "unknown")}
+def _unknown_result(name, error):
+    return {"file": _safe_name(name), "verdict": "unknown", "error": error,
+            "cookies": 0, "netflix_cookies": 0, "masked": []}
+
+def _iter_check_entries(items, total):
+    """items: iterable of (name, bytes|None, error|None), streamed one by one.
+    Yields a progress event per file; returns the masked result dict."""
+    results, total_bytes, processed = [], 0, 0
+    counts = {"valid": 0, "expired": 0, "unknown": 0}
+    for name, data, error in items:
+        processed += 1
+        if error:
+            r = _unknown_result(name, error)
+        elif data is not None and len(data) > MAX_FILE_BYTES:
+            r = _unknown_result(name, f"file too large ({MAX_FILE_BYTES // (1024*1024)}MB limit)")
+        elif total_bytes + len(data or b"") > MAX_TOTAL_BYTES:
+            r = _unknown_result(name, "archive uncompressed size limit exceeded")
+        else:
+            total_bytes += len(data or b"")
+            r = check_netflix_cookies_text(_safe_name(name),
+                                           (data or b"").decode("utf-8", "ignore"))
+        results.append(r)
+        counts[r["verdict"]] += 1
+        yield {"type": "progress", "processed": processed, "total": total,
+               "file": r["file"], "verdict": r["verdict"], "summary": dict(counts)}
     lines = ["Netflix cookie check (masked, no cookie values)",
              f"valid={counts['valid']} expired={counts['expired']} unknown={counts['unknown']} total={len(results)}", ""]
     for r in results:
@@ -219,11 +228,46 @@ def _check_entries(entries):
             "note": "valid = Netflix cookie present and not past its expiry date; "
                     "cookie values are never stored or returned."}
 
-def process_upload(filename, data):
-    """Check an uploaded ZIP/RAR/TXT/JSON cookie file. Safe: no extraction to
-    disk for ZIP, no path traversal, size/count limits, no code execution."""
+def _check_entries(entries):
+    """Back-compat wrapper: entries list of (name, bytes)."""
+    gen = _iter_check_entries(((n, d, None) for n, d in entries), len(entries))
+    while True:
+        try:
+            next(gen)
+        except StopIteration as done:
+            return done.value
+
+def _read_capped(stream, cap):
+    """Read at most cap+1 bytes from a stream, in chunks (never whole bomb)."""
+    chunks, got = [], 0
+    while got <= cap:
+        chunk = stream.read(min(65536, cap + 1 - got))
+        if not chunk:
+            break
+        chunks.append(chunk); got += len(chunk)
+    return b"".join(chunks)
+
+def _zip_cookie_infos(zf):
+    infos = [i for i in zf.infolist() if not i.is_dir()]
+    cookie = [i for i in infos if _safe_name(i.filename).lower().endswith(COOKIE_EXTS)]
+    return infos, cookie
+
+def _estimate_upload_files(filename, data):
+    name = _safe_name(filename or "upload")
+    if os.path.splitext(name)[1].lower() == ".zip":
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                return max(1, min(len(_zip_cookie_infos(zf)[1]), MAX_ARCHIVE_FILES))
+        except Exception:
+            return 1
+    return 1
+
+def iter_process_upload(filename, data, max_files=MAX_ARCHIVE_FILES):
+    """Generator: yields stage/progress events, returns result or {error}.
+    Safe: ZIP streamed in memory entry-by-entry, no path traversal, bounded
+    count/uncompressed/ratio (zip-bomb guards), no code execution."""
     if len(data) > MAX_UPLOAD_BYTES:
-        return {"error": "upload too large (10MB limit)"}
+        return {"error": f"upload too large ({MAX_UPLOAD_BYTES // (1024*1024)}MB limit)"}
     name = _safe_name(filename or "upload")
     ext = os.path.splitext(name)[1].lower()
     if ext == ".zip":
@@ -231,64 +275,174 @@ def process_upload(filename, data):
             zf = zipfile.ZipFile(io.BytesIO(data))
         except Exception:
             return {"error": "invalid ZIP file"}
-        infos = [i for i in zf.infolist() if not i.is_dir()]
-        if len(infos) > MAX_ARCHIVE_FILES:
-            return {"error": f"too many files in archive ({len(infos)} > {MAX_ARCHIVE_FILES})"}
-        if sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
-            return {"error": "archive uncompressed size limit exceeded"}
-        entries = []
-        for i in infos:
-            base = _safe_name(i.filename)
-            if not base.lower().endswith(COOKIE_EXTS):
-                continue
-            if i.file_size > MAX_FILE_BYTES:
-                entries.append((base, b"x" * (MAX_FILE_BYTES + 1)))
-                continue
-            try:
-                entries.append((base, zf.read(i)))
-            except Exception:
-                entries.append((base, b""))
-        if not entries:
+        infos, cookie_infos = _zip_cookie_infos(zf)
+        if len(infos) > MAX_ARCHIVE_ENTRIES:
+            return {"error": f"too many entries in archive ({len(infos)} > {MAX_ARCHIVE_ENTRIES})"}
+        if len(cookie_infos) > max_files:
+            return {"error": f"too many files in archive ({len(cookie_infos)} > {max_files})"}
+        uncompressed = sum(i.file_size for i in infos)
+        if uncompressed > MAX_TOTAL_BYTES:
+            return {"error": "archive uncompressed size limit exceeded "
+                             f"({uncompressed // (1024*1024)}MB > {MAX_TOTAL_BYTES // (1024*1024)}MB)"}
+        if (uncompressed > RATIO_GUARD_MIN_BYTES
+                and uncompressed / max(1, len(data)) > MAX_COMPRESSION_RATIO):
+            return {"error": "archive compression ratio too high (possible zip bomb)"}
+        if not cookie_infos:
             return {"error": "no .txt/.json cookie files inside ZIP"}
-        return _check_entries(entries)
+        yield {"type": "stage", "stage": "checking", "file": name,
+               "total": len(cookie_infos)}
+        def zip_items():
+            for i in cookie_infos:
+                base = _safe_name(i.filename)
+                mode = (i.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    yield base, None, "symlink entry skipped"; continue
+                if i.flag_bits & 0x1:
+                    yield base, None, "encrypted entry skipped"; continue
+                if i.file_size > MAX_FILE_BYTES:
+                    yield base, None, f"file too large ({MAX_FILE_BYTES // (1024*1024)}MB limit)"; continue
+                if (i.file_size > RATIO_GUARD_MIN_BYTES
+                        and i.file_size / max(1, i.compress_size) > MAX_COMPRESSION_RATIO):
+                    yield base, None, "compression ratio too high (possible zip bomb)"; continue
+                try:
+                    with zf.open(i) as fh:
+                        yield base, _read_capped(fh, MAX_FILE_BYTES), None
+                except Exception:
+                    yield base, None, "could not read entry"
+        result = yield from _iter_check_entries(zip_items(), len(cookie_infos))
+        zf.close()
+        return result
     if ext == ".rar":
         tool = shutil.which("7z") or shutil.which("unrar") or shutil.which("bsdtar")
         if not tool:
             return {"error": "RAR not supported on this server yet - send ZIP, TXT or JSON"}
+        yield {"type": "stage", "stage": "extracting", "file": name, "total": 0}
         with tempfile.TemporaryDirectory() as td:
             arc = os.path.join(td, "upload.rar")
             out = os.path.join(td, "out"); os.makedirs(out)
             with open(arc, "wb") as fh:
                 fh.write(data)
             if os.path.basename(tool) == "7z":
+                # Preflight listing: count/size guards before any extraction.
+                try:
+                    listing = subprocess.run([tool, "l", "-slt", arc], timeout=60,
+                                             capture_output=True, text=True, check=False)
+                except Exception:
+                    return {"error": "could not read RAR"}
+                entries_meta, cur = [], {}
+                for line in listing.stdout.splitlines():
+                    if line.startswith("Path = "):
+                        if cur: entries_meta.append(cur)
+                        cur = {"path": line[7:]}
+                    elif line.startswith("Size = ") and cur:
+                        cur["size"] = int(line[7:]) if line[7:].strip().isdigit() else 0
+                    elif line.startswith("Folder = ") and cur:
+                        cur["folder"] = line[9:].strip() == "+"
+                if cur: entries_meta.append(cur)
+                files_meta = [e for e in entries_meta[1:] if not e.get("folder")]
+                cookie_meta = [e for e in files_meta
+                               if _safe_name(e.get("path", "")).lower().endswith(COOKIE_EXTS)]
+                if len(files_meta) > MAX_ARCHIVE_ENTRIES:
+                    return {"error": f"too many entries in archive ({len(files_meta)} > {MAX_ARCHIVE_ENTRIES})"}
+                if len(cookie_meta) > max_files:
+                    return {"error": f"too many files in archive ({len(cookie_meta)} > {max_files})"}
+                uncompressed = sum(e.get("size", 0) for e in files_meta)
+                if uncompressed > MAX_TOTAL_BYTES:
+                    return {"error": "archive uncompressed size limit exceeded"}
+                if (uncompressed > RATIO_GUARD_MIN_BYTES
+                        and uncompressed / max(1, len(data)) > MAX_COMPRESSION_RATIO):
+                    return {"error": "archive compression ratio too high (possible zip bomb)"}
                 cmd = [tool, "x", "-y", f"-o{out}", arc]
             elif os.path.basename(tool) == "unrar":
                 cmd = [tool, "x", "-y", "-o+", arc, out + os.sep]
             else:
                 cmd = [tool, "-xf", arc, "-C", out]
             try:
-                subprocess.run(cmd, timeout=60, capture_output=True, check=False)
+                subprocess.run(cmd, timeout=180, capture_output=True, check=False)
             except Exception:
                 return {"error": "could not extract RAR"}
-            entries, base = [], os.path.realpath(out)
+            paths, base = [], os.path.realpath(out)
             for root, dirs, files in os.walk(out):
                 dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(root, d))]
-                for fn in files:
+                for fn in sorted(files):
                     fp = os.path.join(root, fn)
-                    if os.path.islink(fp) or not os.path.realpath(fp).startswith(base):
+                    if os.path.islink(fp) or not os.path.realpath(fp).startswith(base + os.sep):
                         continue
-                    if not fn.lower().endswith(COOKIE_EXTS):
-                        continue
-                    if len(entries) >= MAX_ARCHIVE_FILES:
-                        return {"error": f"too many files in archive (> {MAX_ARCHIVE_FILES})"}
-                    with open(fp, "rb") as fh:
-                        entries.append((fn, fh.read(MAX_FILE_BYTES + 1)))
-            if not entries:
+                    if fn.lower().endswith(COOKIE_EXTS):
+                        paths.append(fp)
+            if len(paths) > max_files:
+                return {"error": f"too many files in archive ({len(paths)} > {max_files})"}
+            if not paths:
                 return {"error": "no .txt/.json cookie files inside RAR"}
-            return _check_entries(entries)
+            yield {"type": "stage", "stage": "checking", "file": name, "total": len(paths)}
+            def rar_items():
+                for fp in paths:
+                    try:
+                        with open(fp, "rb") as fh:
+                            yield os.path.basename(fp), _read_capped(fh, MAX_FILE_BYTES), None
+                    except Exception:
+                        yield os.path.basename(fp), None, "could not read entry"
+            return (yield from _iter_check_entries(rar_items(), len(paths)))
     if ext in COOKIE_EXTS or ext == "":
-        return _check_entries([(name, data)])
+        return (yield from _iter_check_entries([(name, data, None)], 1))
     return {"error": "unsupported file type - send ZIP, RAR, TXT or JSON"}
+
+def process_upload(filename, data, progress=None, max_files=MAX_ARCHIVE_FILES):
+    gen = iter_process_upload(filename, data, max_files=max_files)
+    while True:
+        try:
+            event = next(gen)
+        except StopIteration as done:
+            return done.value
+        if progress and event.get("type") == "progress":
+            progress(event)
+
+def iter_check_parts(parts):
+    """Merge uploaded parts, yielding global per-file progress events and
+    returning the merged masked report. Global file budget is bounded."""
+    parts = parts[:20]
+    total_est = sum(_estimate_upload_files(f, d) for f, d in parts)
+    merged = {"summary": {"valid": 0, "expired": 0, "unknown": 0},
+              "total": 0, "files": [], "results_txt": ""}
+    texts, done_files = [], 0
+    for fname, data in parts:
+        remaining = MAX_ARCHIVE_FILES - done_files
+        if remaining <= 0:
+            r = {"error": f"too many files in request (> {MAX_ARCHIVE_FILES})"}
+        else:
+            gen = iter_process_upload(fname, data, max_files=remaining)
+            while True:
+                try:
+                    event = next(gen)
+                except StopIteration as done:
+                    r = done.value; break
+                if event.get("type") == "progress":
+                    yield {"type": "progress",
+                           "processed": done_files + event["processed"],
+                           "total": max(total_est, done_files + event["total"]),
+                           "file": event["file"], "verdict": event["verdict"],
+                           "summary": {k: merged["summary"][k] + event["summary"][k]
+                                       for k in merged["summary"]}}
+                else:
+                    yield event
+        if "error" in r:
+            merged["files"].append(_unknown_result(fname, r["error"]))
+            merged["summary"]["unknown"] += 1; merged["total"] += 1
+            done_files += 1
+            texts.append(f"{_safe_name(fname)} | unknown | {r['error']}")
+            yield {"type": "progress", "processed": done_files,
+                   "total": max(total_est, done_files), "file": _safe_name(fname),
+                   "verdict": "unknown", "summary": dict(merged["summary"])}
+        else:
+            for k in merged["summary"]:
+                merged["summary"][k] += r["summary"][k]
+            merged["total"] += r["total"]; merged["files"] += r["files"]
+            done_files += r["total"]
+            texts.append(r["results_txt"])
+    merged["results_txt"] = "\n\n".join(texts)
+    merged["note"] = ("valid = Netflix cookie present and not past its expiry "
+                      "date; cookie values are never stored or returned.")
+    return merged
 
 def parse_multipart(body, content_type):
     """Minimal multipart/form-data parser. Returns [(filename, bytes), ...]."""
@@ -382,7 +536,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
         if path == "/healthz":
-            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 2, "upload_progress": True})
+            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 3, "upload_progress": True,
+                               "max_archive_files": MAX_ARCHIVE_FILES,
+                               "max_upload_mb": MAX_UPLOAD_BYTES // (1024*1024),
+                               "max_uncompressed_mb": MAX_TOTAL_BYTES // (1024*1024)})
         if path == "/api/services":
             return self.send_json({"services": SERVICES})
         if path == "/api/links":
@@ -412,41 +569,50 @@ class Handler(BaseHTTPRequestHandler):
             # must work from the static Telegram menu button too. That button
             # cannot carry the per-user signed auth from /start, and Render
             # has no BOT_TOKEN to validate initData. Links stay auth-only.
+            # ?stream=1 -> NDJSON: stage/progress events per file, then result.
             user = self.user()
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_UPLOAD_BYTES + 1024 * 1024:
-                return self.send_json({"error": "upload too large (10MB limit)"}, 413)
+                return self.send_json(
+                    {"error": f"upload too large ({MAX_UPLOAD_BYTES // (1024*1024)}MB limit)"}, 413)
             body = self.rfile.read(n) if n else b""
             ctype = self.headers.get("Content-Type", "")
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             if "multipart/form-data" in ctype:
                 parts = parse_multipart(body, ctype)
                 if not parts:
                     return self.send_json({"error": "no file in upload"}, 400)
-                # merge multiple uploaded files into one report
-                merged = {"summary": {"valid": 0, "expired": 0, "unknown": 0},
-                          "total": 0, "files": [], "results_txt": ""}
-                texts = []
-                for fname, data in parts[:20]:
-                    r = process_upload(fname, data)
-                    if "error" in r:
-                        merged["files"].append({"file": _safe_name(fname), "verdict": "unknown",
-                                                "error": r["error"], "cookies": 0,
-                                                "netflix_cookies": 0, "masked": []})
-                        merged["summary"]["unknown"] += 1; merged["total"] += 1
-                        texts.append(f"{_safe_name(fname)} | unknown | {r['error']}")
-                    else:
-                        for k in merged["summary"]:
-                            merged["summary"][k] += r["summary"][k]
-                        merged["total"] += r["total"]; merged["files"] += r["files"]
-                        texts.append(r["results_txt"])
-                merged["results_txt"] = "\n\n".join(texts)
-                merged["note"] = ("valid = Netflix cookie present and not past its expiry "
-                                  "date; cookie values are never stored or returned.")
-                return self.send_json(merged)
-            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            fname = (q.get("filename", ["upload.txt"])[0])
-            r = process_upload(fname, body)
-            return self.send_json(r, 400 if "error" in r else 200)
+            else:
+                parts = [(q.get("filename", ["upload.txt"])[0], body)]
+            if q.get("stream", ["0"])[0] == "1":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+                def emit(obj):
+                    self.wfile.write((json.dumps(obj) + "\n").encode())
+                    self.wfile.flush()
+                try:
+                    gen = iter_check_parts(parts)
+                    while True:
+                        try:
+                            emit(next(gen))
+                        except StopIteration as done:
+                            emit({"type": "result", "result": done.value})
+                            break
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                except Exception:
+                    try: emit({"type": "error", "error": "check failed on server"})
+                    except Exception: pass
+                return
+            gen = iter_check_parts(parts)
+            while True:
+                try:
+                    next(gen)
+                except StopIteration as done:
+                    return self.send_json(done.value)
         payload = self.body_json()
         user = self.user(payload)
         if not user: return self.send_json({"error": "unauthorized"}, 401)

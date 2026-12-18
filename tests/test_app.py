@@ -10,8 +10,9 @@ def test_parse_netscape_masked():
     assert "secretvalue123" not in json.dumps(r)
 
 def test_parse_json_and_detect():
-    r = app.check_cookies("generic", json.dumps([{"name":"sp_dc","value":"abcdef123456","domain":".spotify.com"}]))
-    assert r["service"] == "spotify"
+    r = app.check_cookies("generic", json.dumps([{"name":"session","value":"abcdef123456","domain":".example.com"}]))
+    assert r["service"] == "generic"
+    assert app.SERVICES == ["netflix", "generic"]
     assert r["verdict"] == "parsed"
 
 def test_init_data_validation(monkeypatch):
@@ -28,3 +29,60 @@ def test_init_data_validation(monkeypatch):
 def test_ssrf_guard():
     assert app.public_url_ok("http://127.0.0.1/admin") is False
     assert app.public_url_ok("file:///etc/passwd") is False
+
+def test_upload_zip_txt_json_rar():
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("good.txt", ".netflix.com\tTRUE\t/\tTRUE\t9999999999\tNetflixId\tsecretvalue123")
+        z.writestr("../evil.txt", ".netflix.com\tTRUE\t/\tTRUE\t1000000000\tNetflixId\toldsecret123")
+        z.writestr("other.json", json.dumps([{"name":"x","value":"y123456789","domain":".example.com"}]))
+        z.writestr("skip.exe", "MZ")
+    r = app.process_upload("cookies.zip", buf.getvalue())
+    assert r["summary"] == {"valid": 1, "expired": 1, "unknown": 1}, r
+    assert "secretvalue123" not in json.dumps(r)
+    assert all("/" not in f["file"] and ".." not in f["file"] for f in r["files"])
+    r2 = app.process_upload("one.txt", b"NetflixId=abc123456789; SecureNetflixId=def123456789")
+    assert r2["summary"]["valid"] == 1
+    r3 = app.process_upload("x.rar", b"Rar!fake")
+    assert "error" in r3  # no rar tool locally, or invalid rar with tool
+    assert "error" in app.process_upload("x.exe", b"MZ")
+
+def test_upload_large_archive_872_and_progress():
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for i in range(872):
+            exp = 9999999999 if i % 2 == 0 else 1000000000
+            z.writestr(f"c{i}.txt", f".netflix.com\tTRUE\t/\tTRUE\t{exp}\tNetflixId\tsecretvalue{i}")
+    events = []
+    r = app.process_upload("big.zip", buf.getvalue(), progress=events.append)
+    assert r["total"] == 872 and r["summary"] == {"valid": 436, "expired": 436, "unknown": 0}, r["summary"]
+    assert len(events) == 872 and events[-1]["processed"] == 872 and events[-1]["total"] == 872
+    assert "secretvalue0" not in r["results_txt"]
+    assert app.MAX_ARCHIVE_FILES >= 2000
+
+def test_upload_zip_bomb_ratio_guard():
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr("bomb.txt", "A" * (30 * 1024 * 1024))
+    r = app.process_upload("bomb.zip", buf.getvalue())
+    assert "error" in r and ("ratio" in r["error"] or "size" in r["error"]), r
+
+def test_iter_check_parts_streaming_events():
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for i in range(5):
+            z.writestr(f"c{i}.txt", ".netflix.com\tTRUE\t/\tTRUE\t9999999999\tNetflixId\tsecretvalue123")
+    gen = app.iter_check_parts([("a.zip", buf.getvalue())])
+    events = []
+    while True:
+        try:
+            events.append(next(gen))
+        except StopIteration as done:
+            result = done.value; break
+    progress = [e for e in events if e["type"] == "progress"]
+    assert [e["processed"] for e in progress] == [1, 2, 3, 4, 5]
+    assert result["summary"]["valid"] == 5 and "secretvalue123" not in result["results_txt"]

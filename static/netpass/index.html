@@ -289,7 +289,7 @@
 <button class="cm-primary" onclick="cmCheck()">⚡ Check cookies</button>
 <label>Or upload Netflix cookie files (ZIP / RAR / TXT / JSON)</label>
 <input id="cm-files" type="file" multiple accept=".zip,.rar,.txt,.json,.cookie,.cookies" onchange="cmFilesChanged()">
-<div id="cm-selected" class="cm-progress-text">No files selected. Max 10MB total.</div>
+<div id="cm-selected" class="cm-progress-text">No files selected. Max 25MB total, up to 5000 cookie files per archive.</div>
 <button id="cm-check-files-btn" class="cm-primary" onclick="cmCheckFiles()">📁 Check uploaded files</button>
 <div id="cm-progress" class="cm-progress"><div class="cm-progress-track"><div id="cm-progress-bar" class="cm-progress-bar"></div></div><div id="cm-progress-text" class="cm-progress-text">Ready</div></div>
 <div class="cm-row"><button onclick="cmDownloadResults()">⬇️ Download results (.txt)</button></div>
@@ -398,5 +398,5 @@
 </div>
 <script src="assets/js/config.js?v=10"></script>
 <script src="assets/js/app.js?v=10"></script>
-<script src="assets/js/miniapp.js?v=2"></script></body>
+<script src="assets/js/miniapp.js?v=3"></script></body>
 </html>

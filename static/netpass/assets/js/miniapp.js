@@ -69,7 +69,7 @@
     const total=files.reduce((a,f)=>a+f.size,0);
     $("cm-selected").textContent = files.length
       ? `${files.length} file(s) selected • ${fmtBytes(total)} total • ${files.map(f=>f.name).join(", ")}`
-      : "No files selected. Max 10MB total.";
+      : "No files selected. Max 25MB total, up to 5000 cookie files per archive.";
     setProgress(0, files.length ? "Ready to upload" : "Ready");
   };
   window.cmCheckFiles = function(){
@@ -77,9 +77,9 @@
     const files=[...input.files];
     if(!files.length){ alert("Choose ZIP/RAR/TXT/JSON file(s) first"); return; }
     const total=files.reduce((a,f)=>a+f.size,0);
-    if(total > 10*1024*1024){
-      setProgress(0, `❌ Too large: ${fmtBytes(total)} — max 10MB total`);
-      $("cm-result").textContent="Upload too large. Send ZIP/RAR/TXT/JSON up to 10MB total.";
+    if(total > 25*1024*1024){
+      setProgress(0, `❌ Too large: ${fmtBytes(total)} — max 25MB total`);
+      $("cm-result").textContent="Upload too large. Send ZIP/RAR/TXT/JSON up to 25MB total, 5000 files/archive.";
       return;
     }
     const bad=files.filter(f=>!/\.(zip|rar|txt|json|cookie|cookies)$/i.test(f.name));
@@ -95,15 +95,15 @@
     btn.disabled=true; btn.textContent="⏳ Uploading…";
     $("cm-result").textContent="Uploading files…";
     setProgress(1, `Uploading 0% • 0 / ${fmtBytes(total)}`);
-    xhr.open("POST", "/api/check-file", true);
-    xhr.timeout = 180000;
+    xhr.open("POST", "/api/check-file?stream=1", true);
+    xhr.timeout = 300000;
     if(initData) xhr.setRequestHeader("X-Telegram-Init-Data", initData);
     if(auth) xhr.setRequestHeader("X-Miniapp-Auth", auth);
     xhr.upload.onprogress = e => {
       if(e.lengthComputable){
         const pct=Math.round(e.loaded/e.total*100);
-        // Reserve last 10% for server checking so bar never lies at 100% early.
-        setProgress(Math.min(90, Math.round(pct*0.9)),
+        // Reserve last 20% for per-file server checking progress.
+        setProgress(Math.min(80, Math.round(pct*0.8)),
           `Uploading ${pct}% • ${fmtBytes(e.loaded)} / ${fmtBytes(e.total)}`);
       } else {
         setProgress(45, `Uploading… ${fmtBytes(e.loaded)} sent`);
@@ -111,25 +111,30 @@
     };
     xhr.upload.onload = () => {
       btn.textContent="🔍 Checking…";
-      setProgress(92, "Upload complete • Checking cookies on server…");
+      setProgress(82, "Upload complete • Checking cookies on server…");
       $("cm-result").textContent="Checking cookies…";
     };
     const finish = () => { btn.disabled=false; btn.textContent="📁 Check uploaded files"; };
     xhr.onerror = () => { finish(); setProgress(0,"❌ Network error — check connection and retry");
       $("cm-result").textContent="Network error during upload. Retry; if Render was sleeping, second try works."; };
-    xhr.ontimeout = () => { finish(); setProgress(0,"❌ Timed out after 180s — retry smaller file");
-      $("cm-result").textContent="Upload/check timed out. Retry with a smaller ZIP (max 10MB)."; };
+    xhr.ontimeout = () => { finish(); setProgress(0,"❌ Timed out after 300s — retry smaller file");
+      $("cm-result").textContent="Upload/check timed out. Retry with a smaller ZIP (max 25MB)."; };
     xhr.onabort = () => { finish(); setProgress(0,"Upload cancelled"); };
     xhr.onload = () => {
       finish();
-      let d={};
-      try{ d=JSON.parse(xhr.responseText||"{}"); }catch(e){ d={error:"Bad server response"}; }
+      xhr.onprogress();
+      if(ndjsonBuf.trim()){ try{ handleEvent(JSON.parse(ndjsonBuf.trim())); }catch(e){} }
+      let d=ndjsonResult||{};
+      if(!ndjsonResult){
+        try{ d=JSON.parse(xhr.responseText||"{}"); }catch(e){ d={error:ndjsonError||"Bad server response"}; }
+        if(ndjsonError && !d.error) d={error:ndjsonError};
+      }
       if(xhr.status<200 || xhr.status>=300 || d.error){
         const msg=d.error || ("HTTP "+xhr.status);
         setProgress(0, "❌ "+msg);
         $("cm-result").textContent = xhr.status===401
           ? "Unauthorized. Open the app from bot /start button, then retry."
-          : xhr.status===413 ? "Upload too large (10MB limit)."
+          : xhr.status===413 ? "Upload too large (25MB limit)."
           : msg;
         return;
       }
@@ -138,7 +143,28 @@
       setProgress(100, `✅ Done in ${secs}s • valid ${d.summary.valid} • expired ${d.summary.expired} • unknown ${d.summary.unknown}`);
       $("cm-result").textContent =
         `✅ valid ${d.summary.valid} • ⌛ expired ${d.summary.expired} • ❔ unknown ${d.summary.unknown} • total ${d.total}\n${d.note||""}\n\n` +
-        (d.files||[]).map(f=>`${f.file} | ${f.verdict} | cookies=${f.cookies} netflix=${f.netflix_cookies}${f.error?" | "+f.error:""}`).join("\n");
+        (d.files||[]).slice(0,2000).map(f=>`${f.file} | ${f.verdict} | cookies=${f.cookies} netflix=${f.netflix_cookies}${f.error?" | "+f.error:""}`).join("\n");
+    };
+    let ndjsonBuf="", ndjsonResult=null, ndjsonError="";
+    const handleEvent = ev => {
+      if(ev.type==="progress"){
+        const pct = ev.total ? Math.round(ev.processed/ev.total*100) : 0;
+        setProgress(82 + Math.min(17, Math.round(pct*0.17)),
+          `Checking file ${ev.processed}/${ev.total} (${pct}%) • ${ev.file} • valid ${ev.summary.valid} • expired ${ev.summary.expired} • unknown ${ev.summary.unknown}`);
+        btn.textContent=`🔍 Checking ${ev.processed}/${ev.total}…`;
+      } else if(ev.type==="stage"){
+        setProgress(82, ev.stage==="extracting" ? `Extracting ${ev.file}…` : `Checking ${ev.total} file(s) in ${ev.file}…`);
+      } else if(ev.type==="result"){ ndjsonResult=ev.result; }
+      else if(ev.type==="error"){ ndjsonError=ev.error||"check failed"; }
+    };
+    xhr.onprogress = () => {
+      ndjsonBuf += xhr.responseText.slice(xhr._seen||0);
+      xhr._seen = xhr.responseText.length;
+      let idx;
+      while((idx=ndjsonBuf.indexOf("\n"))>=0){
+        const line=ndjsonBuf.slice(0,idx).trim(); ndjsonBuf=ndjsonBuf.slice(idx+1);
+        if(line){ try{ handleEvent(JSON.parse(line)); }catch(e){} }
+      }
     };
     xhr.send(fd);
   };
