@@ -280,7 +280,8 @@
 .cm-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cm-row button{border:0;border-radius:10px;padding:9px 12px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
 .cm-pill{display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;margin:2px}
 .cm-url{opacity:.65;font-size:13px;word-break:break-all}.cm-link{border-top:1px solid rgba(255,255,255,.1);padding:12px 0}
-#cm-result{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.4);padding:12px;border-radius:14px}.cm-progress{display:none;margin-top:12px}.cm-progress-track{height:14px;background:rgba(255,255,255,.12);border-radius:999px;overflow:hidden}.cm-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#e50914,#7c5cff);transition:width .2s}.cm-progress-text{font-size:13px;opacity:.85;margin-top:6px}.cm-primary:disabled{opacity:.55}
+#cm-result{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.4);padding:12px;border-radius:14px}
+.cm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0}.cm-stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px;text-align:center}.cm-stat b{font-size:24px;display:block}.cm-file{border-top:1px solid rgba(255,255,255,.1);padding:9px 0;word-break:break-word}.cm-progress{display:none;margin-top:12px}.cm-progress-track{height:14px;background:rgba(255,255,255,.12);border-radius:999px;overflow:hidden}.cm-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#e50914,#7c5cff);transition:width .2s}.cm-progress-text{font-size:13px;opacity:.85;margin-top:6px}.cm-primary:disabled{opacity:.55}
 </style>
 <h2 style="font-size:28px;font-weight:900;text-align:center">🍪 Cookie Checker + Links</h2>
 <p style="text-align:center;opacity:.7">Check cookies masked, save/manage links, tags, status, export.</p>
@@ -292,8 +293,15 @@
 <div id="cm-selected" class="cm-progress-text">No files selected. Max 25MB total, up to 5000 cookie files per archive.</div>
 <button id="cm-check-files-btn" class="cm-primary" onclick="cmCheckFiles()">📁 Check uploaded files</button>
 <div id="cm-progress" class="cm-progress"><div class="cm-progress-track"><div id="cm-progress-bar" class="cm-progress-bar"></div></div><div id="cm-progress-text" class="cm-progress-text">Ready</div></div>
-<div class="cm-row"><button onclick="cmDownloadResults()">⬇️ Download results (.txt)</button></div>
-<pre id="cm-result">Ready.</pre></div>
+<div class="cm-row"><button onclick="cmDownloadResults()">⬇️ Download full results (.txt)</button>
+<button onclick="location.href='/admin'+location.search">👑 Admin Panel</button></div>
+<div id="cm-summary"></div>
+<div class="cm-row"><select id="cm-filter" onchange="cmRenderFiles(0)"><option value="">All results</option><option value="valid">Valid</option><option value="premium">Premium</option><option value="premium_4k">Premium 4K</option><option value="ads">With ads</option><option value="free">Free</option><option value="unknown_plan">Unknown plan</option><option value="expired">Expired</option><option value="unknown">Unknown</option></select>
+<button onclick="cmRenderFiles(cmPage-1)">◀ Prev</button><button onclick="cmRenderFiles(cmPage+1)">Next ▶</button></div>
+<div id="cm-files-list"></div>
+<pre id="cm-result">Ready. Full result: total, premium, 4K, ads, free, plan breakdown + every file.</pre></div>
+<div class="cm-card"><h3>🔑 Redeem access key</h3><input id="cm-key" placeholder="NEXA-XXXX-XXXX-XXXX-XXXX">
+<button class="cm-primary" onclick="cmRedeem()">Redeem key</button><div id="cm-key-msg"></div></div>
 <div class="cm-card"><h3>➕ Save link</h3><label>Title</label><input id="cm-title" placeholder="My link">
 <label>URL</label><input id="cm-url" placeholder="https://…"><label>Tags</label><input id="cm-tags" placeholder="netflix, hits, tv">
 <label>Note</label><input id="cm-note" placeholder="Optional note"><button class="cm-primary" onclick="cmSave()">Save link</button></div>
@@ -398,5 +406,5 @@
 </div>
 <script src="assets/js/config.js?v=10"></script>
 <script src="assets/js/app.js?v=10"></script>
-<script src="assets/js/miniapp.js?v=3"></script></body>
+<script src="assets/js/miniapp.js?v=4"></script></body>
 </html>
