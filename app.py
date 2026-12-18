@@ -692,7 +692,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
         if path == "/healthz":
-            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 4, "upload_progress": True,
+            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 5, "upload_progress": True, "login_button": True,
                                "full_result": True, "admin_panel": True,
                                "max_archive_files": MAX_ARCHIVE_FILES,
                                "max_upload_mb": MAX_UPLOAD_BYTES // (1024*1024),
