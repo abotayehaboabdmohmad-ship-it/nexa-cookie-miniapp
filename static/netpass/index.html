@@ -280,7 +280,7 @@
 .cm-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cm-row button{border:0;border-radius:10px;padding:9px 12px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
 .cm-pill{display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;margin:2px}
 .cm-url{opacity:.65;font-size:13px;word-break:break-all}.cm-link{border-top:1px solid rgba(255,255,255,.1);padding:12px 0}
-#cm-result{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.4);padding:12px;border-radius:14px}
+#cm-result{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.4);padding:12px;border-radius:14px}.cm-progress{display:none;margin-top:12px}.cm-progress-track{height:14px;background:rgba(255,255,255,.12);border-radius:999px;overflow:hidden}.cm-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#e50914,#7c5cff);transition:width .2s}.cm-progress-text{font-size:13px;opacity:.85;margin-top:6px}.cm-primary:disabled{opacity:.55}
 </style>
 <h2 style="font-size:28px;font-weight:900;text-align:center">🍪 Cookie Checker + Links</h2>
 <p style="text-align:center;opacity:.7">Check cookies masked, save/manage links, tags, status, export.</p>
@@ -288,8 +288,10 @@
 <label>Cookies (Netscape / JSON / Cookie header)</label><textarea id="cm-cookies" placeholder="Paste cookies here… values stay masked"></textarea>
 <button class="cm-primary" onclick="cmCheck()">⚡ Check cookies</button>
 <label>Or upload Netflix cookie files (ZIP / RAR / TXT / JSON)</label>
-<input id="cm-files" type="file" multiple accept=".zip,.rar,.txt,.json,.cookie">
-<button class="cm-primary" onclick="cmCheckFiles()">📁 Check uploaded files</button>
+<input id="cm-files" type="file" multiple accept=".zip,.rar,.txt,.json,.cookie,.cookies" onchange="cmFilesChanged()">
+<div id="cm-selected" class="cm-progress-text">No files selected. Max 10MB total.</div>
+<button id="cm-check-files-btn" class="cm-primary" onclick="cmCheckFiles()">📁 Check uploaded files</button>
+<div id="cm-progress" class="cm-progress"><div class="cm-progress-track"><div id="cm-progress-bar" class="cm-progress-bar"></div></div><div id="cm-progress-text" class="cm-progress-text">Ready</div></div>
 <div class="cm-row"><button onclick="cmDownloadResults()">⬇️ Download results (.txt)</button></div>
 <pre id="cm-result">Ready.</pre></div>
 <div class="cm-card"><h3>➕ Save link</h3><label>Title</label><input id="cm-title" placeholder="My link">
@@ -396,5 +398,5 @@
 </div>
 <script src="assets/js/config.js?v=10"></script>
 <script src="assets/js/app.js?v=10"></script>
-<script src="assets/js/miniapp.js?v=1"></script></body>
+<script src="assets/js/miniapp.js?v=2"></script></body>
 </html>
