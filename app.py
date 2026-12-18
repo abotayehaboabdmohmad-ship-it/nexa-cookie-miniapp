@@ -7,7 +7,7 @@ Security:
 - Cookie values are never logged or returned; only masked metadata.
 - Link recheck is SSRF-guarded (http/https public hosts only).
 """
-import hashlib, hmac, ipaddress, json, os, re, socket, sqlite3, time
+import hashlib, hmac, io, ipaddress, json, os, re, shutil, socket, sqlite3, subprocess, tempfile, time, zipfile
 import urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,7 +18,13 @@ ALLOW_DEMO = os.environ.get("ALLOW_DEMO", "0") == "1"
 DB_PATH = Path(os.environ.get("COOKIE_MINIAPP_DB", ROOT / "data.db"))
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
-SERVICES = ["netflix","spotify","primevideo","disney","hulu","peacock","paramount","crunchyroll","dazn","anghami","apple","plex","hotstar","shudder","amcplus","hidive","bilibili","viki","pandora","kocowa","tabii","plutotv","chaupal","watchit","steam","expressvpn","nordvpn","cyberghost","purevpn","surfshark","ilovepdf","capcut","deezer","f1","fox","vix","nba","chess","mistral","elevenlabs","grizzlysms","5sim","generic"]
+SERVICES = ["netflix", "generic"]  # src-only: My NetPass (Netflix) + generic cookies
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_ARCHIVE_FILES = 200
+MAX_FILE_BYTES = 1024 * 1024
+MAX_TOTAL_BYTES = 20 * 1024 * 1024
+COOKIE_EXTS = (".txt", ".json", ".cookie", ".cookies")
+NETFLIX_COOKIE_NAMES = {"netflixid", "securenetflixid", "nfvdid", "profilesnewsession"}
 
 def db():
     conn = sqlite3.connect(DB_PATH)
@@ -115,12 +121,10 @@ def parse_cookies(text: str):
     return cookies
 
 def detect_service(cookies, chosen="generic"):
-    if chosen and chosen != "generic":
-        return chosen
+    if chosen == "netflix":
+        return "netflix"
     blob = " ".join((c.get("domain","") + " " + c.get("name","")).lower() for c in cookies)
-    hints = {"netflix":"netflix","spotify":"spotify","disney":"disney","hulu":"hulu",
-             "paramount":"paramount","crunchyroll":"crunchy","dazn":"dazn","anghami":"anghami",
-             "primevideo":"amazon","hotstar":"hotstar","steam":"steam","plex":"plex"}
+    hints = {"netflix": "netflix"}  # src is My NetPass/Netflix only
     for svc, hint in hints.items():
         if hint in blob:
             return svc
@@ -148,9 +152,163 @@ def check_cookies(service, text):
                      "expires": exp_i, "expired": is_exp})
     verdict = "expired" if expired == len(cookies) else "parsed"
     summary = (f"{len(cookies)} cookie(s) parsed for {svc}; {expired} expired. "
-               "Live account capture runs through the existing checker modules on the server; "
-               "cookie values are not stored or logged.")
+               "Cookie values are not stored or logged.")
     return {"verdict": verdict, "service": svc, "summary": summary, "cookies": meta}
+
+def check_netflix_cookies_text(filename, text):
+    """Netflix-only masked verdict for one cookie file's text. No values returned."""
+    cookies = parse_cookies(text)
+    now = int(time.time())
+    nf = []
+    for c in cookies:
+        name = (c.get("name") or "").strip()
+        domain = (c.get("domain") or "").lower()
+        if "netflix" in domain or name.lower() in NETFLIX_COOKIE_NAMES:
+            exp = c.get("expires")
+            try:
+                exp_i = int(float(exp)) if exp not in (None, "", 0, "0") else None
+            except Exception:
+                exp_i = None
+            nf.append({"name": name, "domain": c.get("domain", ""),
+                       "value_masked": mask(c.get("value", "")),
+                       "expires": exp_i, "expired": bool(exp_i and exp_i < now)})
+    if not cookies or not nf:
+        verdict = "unknown"
+    elif all(c["expired"] for c in nf):
+        verdict = "expired"
+    else:
+        verdict = "valid"
+    return {"file": filename, "verdict": verdict, "cookies": len(cookies),
+            "netflix_cookies": len(nf),
+            "expired_netflix_cookies": sum(1 for c in nf if c["expired"]),
+            "masked": nf[:20]}
+
+def _safe_name(name):
+    return os.path.basename(str(name).replace("\\", "/")) or "file"
+
+def _check_entries(entries):
+    """entries: list of (name, bytes). Enforces limits, returns result dict."""
+    results, total = [], 0
+    for name, data in entries[:MAX_ARCHIVE_FILES]:
+        total += len(data)
+        if total > MAX_TOTAL_BYTES:
+            results.append({"file": _safe_name(name), "verdict": "unknown",
+                            "error": "archive uncompressed size limit exceeded",
+                            "cookies": 0, "netflix_cookies": 0, "masked": []})
+            break
+        if len(data) > MAX_FILE_BYTES:
+            results.append({"file": _safe_name(name), "verdict": "unknown",
+                            "error": "file too large (1MB limit)",
+                            "cookies": 0, "netflix_cookies": 0, "masked": []})
+            continue
+        text = data.decode("utf-8", "ignore")
+        results.append(check_netflix_cookies_text(_safe_name(name), text))
+    counts = {v: sum(1 for r in results if r["verdict"] == v)
+              for v in ("valid", "expired", "unknown")}
+    lines = ["Netflix cookie check (masked, no cookie values)",
+             f"valid={counts['valid']} expired={counts['expired']} unknown={counts['unknown']} total={len(results)}", ""]
+    for r in results:
+        lines.append(f"{r['file']} | {r['verdict']} | cookies={r.get('cookies',0)} "
+                     f"netflix={r.get('netflix_cookies',0)}"
+                     + (f" | {r['error']}" if r.get("error") else ""))
+        for m in r.get("masked", []):
+            lines.append(f"  {m['name']} | {m['domain'] or '-'} | {m['value_masked']} | "
+                         f"{'expired' if m['expired'] else 'ok'}")
+    return {"summary": counts, "total": len(results), "files": results,
+            "results_txt": "\n".join(lines),
+            "note": "valid = Netflix cookie present and not past its expiry date; "
+                    "cookie values are never stored or returned."}
+
+def process_upload(filename, data):
+    """Check an uploaded ZIP/RAR/TXT/JSON cookie file. Safe: no extraction to
+    disk for ZIP, no path traversal, size/count limits, no code execution."""
+    if len(data) > MAX_UPLOAD_BYTES:
+        return {"error": "upload too large (10MB limit)"}
+    name = _safe_name(filename or "upload")
+    ext = os.path.splitext(name)[1].lower()
+    if ext == ".zip":
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(data))
+        except Exception:
+            return {"error": "invalid ZIP file"}
+        infos = [i for i in zf.infolist() if not i.is_dir()]
+        if len(infos) > MAX_ARCHIVE_FILES:
+            return {"error": f"too many files in archive ({len(infos)} > {MAX_ARCHIVE_FILES})"}
+        if sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
+            return {"error": "archive uncompressed size limit exceeded"}
+        entries = []
+        for i in infos:
+            base = _safe_name(i.filename)
+            if not base.lower().endswith(COOKIE_EXTS):
+                continue
+            if i.file_size > MAX_FILE_BYTES:
+                entries.append((base, b"x" * (MAX_FILE_BYTES + 1)))
+                continue
+            try:
+                entries.append((base, zf.read(i)))
+            except Exception:
+                entries.append((base, b""))
+        if not entries:
+            return {"error": "no .txt/.json cookie files inside ZIP"}
+        return _check_entries(entries)
+    if ext == ".rar":
+        tool = shutil.which("7z") or shutil.which("unrar") or shutil.which("bsdtar")
+        if not tool:
+            return {"error": "RAR not supported on this server yet - send ZIP, TXT or JSON"}
+        with tempfile.TemporaryDirectory() as td:
+            arc = os.path.join(td, "upload.rar")
+            out = os.path.join(td, "out"); os.makedirs(out)
+            with open(arc, "wb") as fh:
+                fh.write(data)
+            if os.path.basename(tool) == "7z":
+                cmd = [tool, "x", "-y", f"-o{out}", arc]
+            elif os.path.basename(tool) == "unrar":
+                cmd = [tool, "x", "-y", "-o+", arc, out + os.sep]
+            else:
+                cmd = [tool, "-xf", arc, "-C", out]
+            try:
+                subprocess.run(cmd, timeout=60, capture_output=True, check=False)
+            except Exception:
+                return {"error": "could not extract RAR"}
+            entries, base = [], os.path.realpath(out)
+            for root, dirs, files in os.walk(out):
+                dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(root, d))]
+                for fn in files:
+                    fp = os.path.join(root, fn)
+                    if os.path.islink(fp) or not os.path.realpath(fp).startswith(base):
+                        continue
+                    if not fn.lower().endswith(COOKIE_EXTS):
+                        continue
+                    if len(entries) >= MAX_ARCHIVE_FILES:
+                        return {"error": f"too many files in archive (> {MAX_ARCHIVE_FILES})"}
+                    with open(fp, "rb") as fh:
+                        entries.append((fn, fh.read(MAX_FILE_BYTES + 1)))
+            if not entries:
+                return {"error": "no .txt/.json cookie files inside RAR"}
+            return _check_entries(entries)
+    if ext in COOKIE_EXTS or ext == "":
+        return _check_entries([(name, data)])
+    return {"error": "unsupported file type - send ZIP, RAR, TXT or JSON"}
+
+def parse_multipart(body, content_type):
+    """Minimal multipart/form-data parser. Returns [(filename, bytes), ...]."""
+    m = re.search(r"boundary=([^;]+)", content_type or "")
+    if not m:
+        return []
+    boundary = m.group(1).strip().strip('"').encode()
+    parts = []
+    for chunk in body.split(b"--" + boundary):
+        if b"\r\n\r\n" not in chunk:
+            continue
+        head, data = chunk.split(b"\r\n\r\n", 1)
+        fm = re.search(rb'filename="([^"]*)"', head)
+        if not fm or not fm.group(1):
+            continue
+        if data.endswith(b"\r\n"):
+            data = data[:-2]
+        parts.append((fm.group(1).decode("utf-8", "ignore"), data))
+    return parts
+
 
 def public_url_ok(url):
     try:
@@ -249,6 +407,43 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"error": "not found"}, 404)
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/check-file":
+            user = self.user()
+            if not user: return self.send_json({"error": "unauthorized"}, 401)
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_UPLOAD_BYTES + 1024 * 1024:
+                return self.send_json({"error": "upload too large (10MB limit)"}, 413)
+            body = self.rfile.read(n) if n else b""
+            ctype = self.headers.get("Content-Type", "")
+            if "multipart/form-data" in ctype:
+                parts = parse_multipart(body, ctype)
+                if not parts:
+                    return self.send_json({"error": "no file in upload"}, 400)
+                # merge multiple uploaded files into one report
+                merged = {"summary": {"valid": 0, "expired": 0, "unknown": 0},
+                          "total": 0, "files": [], "results_txt": ""}
+                texts = []
+                for fname, data in parts[:20]:
+                    r = process_upload(fname, data)
+                    if "error" in r:
+                        merged["files"].append({"file": _safe_name(fname), "verdict": "unknown",
+                                                "error": r["error"], "cookies": 0,
+                                                "netflix_cookies": 0, "masked": []})
+                        merged["summary"]["unknown"] += 1; merged["total"] += 1
+                        texts.append(f"{_safe_name(fname)} | unknown | {r['error']}")
+                    else:
+                        for k in merged["summary"]:
+                            merged["summary"][k] += r["summary"][k]
+                        merged["total"] += r["total"]; merged["files"] += r["files"]
+                        texts.append(r["results_txt"])
+                merged["results_txt"] = "\n\n".join(texts)
+                merged["note"] = ("valid = Netflix cookie present and not past its expiry "
+                                  "date; cookie values are never stored or returned.")
+                return self.send_json(merged)
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            fname = (q.get("filename", ["upload.txt"])[0])
+            r = process_upload(fname, body)
+            return self.send_json(r, 400 if "error" in r else 200)
         payload = self.body_json()
         user = self.user(payload)
         if not user: return self.send_json({"error": "unauthorized"}, 401)
