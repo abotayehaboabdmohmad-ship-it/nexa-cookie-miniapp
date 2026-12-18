@@ -7,7 +7,7 @@ Security:
 - Cookie values are never logged or returned; only masked metadata.
 - Link recheck is SSRF-guarded (http/https public hosts only).
 """
-import hashlib, hmac, io, ipaddress, json, os, re, shutil, socket, sqlite3, subprocess, tempfile, time, zipfile
+import hashlib, hmac, io, ipaddress, json, os, re, secrets, shutil, socket, sqlite3, subprocess, tempfile, time, zipfile
 import urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,7 +17,8 @@ AUTH_SECRET = os.environ.get("MINIAPP_AUTH_SECRET", "")
 ALLOW_DEMO = os.environ.get("ALLOW_DEMO", "0") == "1"
 DB_PATH = Path(os.environ.get("COOKIE_MINIAPP_DB", ROOT / "data.db"))
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
-ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
+ADMIN_IDS = {int(x) for x in os.environ.get("ADMIN_IDS", "8550198013").split(",") if x.strip().isdigit()}
+ADMIN_PANEL_PASSWORD = os.environ.get("ADMIN_PANEL_PASSWORD", "")
 SERVICES = ["netflix", "generic"]  # src-only: My NetPass (Netflix) + generic cookies
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_ARCHIVE_FILES = 5000          # cookie files checked per archive/request
@@ -42,6 +43,11 @@ def db():
       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
       service TEXT NOT NULL, verdict TEXT NOT NULL, summary TEXT NOT NULL,
       created_at INTEGER NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS access_keys(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, key_hash TEXT NOT NULL UNIQUE,
+      key_prefix TEXT NOT NULL, label TEXT DEFAULT '', max_uses INTEGER NOT NULL DEFAULT 1,
+      uses INTEGER NOT NULL DEFAULT 0, expires_at INTEGER, revoked INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL, created_by INTEGER, redeemed_by INTEGER, redeemed_at INTEGER)""")
     conn.commit()
     try: os.chmod(DB_PATH, 0o600)
     except OSError: pass
@@ -158,6 +164,60 @@ def check_cookies(service, text):
                "Cookie values are not stored or logged.")
     return {"verdict": verdict, "service": svc, "summary": summary, "cookies": meta}
 
+def extract_plan_meta(text, filename=""):
+    """Safe capture metadata from cookie-file text/filename. Never cookie values.
+    Cookie files alone do not prove live plan; only explicit capture fields count."""
+    blob = (text or "")[:20000]
+    low = blob.lower(); flow = (filename or "").lower()
+    plan = quality = country = ""
+    m = re.search(r"(?im)^\s*(?:plan|memberplan|membership(?:\s*plan)?|subscription)\s*[:=|]\s*([^\r\n|]{2,60})", blob)
+    if m: plan = m.group(1).strip(" -")
+    m = re.search(r"(?im)^\s*(?:quality|videoquality|resolution)\s*[:=|]\s*([^\r\n|]{2,30})", blob)
+    if m: quality = m.group(1).strip(" -")
+    m = re.search(r"(?im)^\s*(?:country|countrycode)\s*[:=|]\s*([A-Za-z]{2,30})", blob)
+    if m: country = m.group(1).strip()
+    # Pipe capture: ... | Premium | 4K | ... / filename hints only if explicit words
+    hay = (plan + " " + quality + " " + low[:4000] + " " + flow)
+    if not plan:
+        for pat, name in [(r"premium\s*(?:4k|uhd)?", "Premium"), (r"standard\s+with\s+ads", "Standard with ads"),
+                          (r"basic\s+with\s+ads", "Basic with ads"), (r"\bstandard\b", "Standard"),
+                          (r"\bbasic\b", "Basic"), (r"\bmobile\b", "Mobile"), (r"\bfree\b", "Free")]:
+            # only trust plan words in capture-ish lines or filename, not cookie values
+            capture_lines = "\n".join(l for l in blob.splitlines()[:60]
+                                      if any(k in l.lower() for k in ("plan","premium","ads","quality","membership","capture","free")) or "|" in l)
+            if re.search(pat, (capture_lines + " " + flow).lower()):
+                plan = name; break
+    if not quality:
+        if re.search(r"\b(4k|uhd|2160p)\b", hay): quality = "4K"
+        elif re.search(r"\b(1080p|full\s*hd|fhd)\b", hay): quality = "1080p"
+        elif re.search(r"\b(720p|hd)\b", hay): quality = "720p"
+        elif re.search(r"\b(480p|sd)\b", hay): quality = "480p"
+    ads = None
+    m = re.search(r"(?im)^\s*(?:ads?|with\s*ads|ad[-\s]?supported)\s*[:=|]\s*(yes|no|true|false|1|0)", blob)
+    if m: ads = m.group(1).lower() in ("yes", "true", "1")
+    elif "with ads" in plan.lower() or "ad-supported" in plan.lower(): ads = True
+    elif plan: ads = False
+    pl = plan.lower()
+    if not plan: category = "unknown_plan"
+    elif "free" in pl: category = "free"
+    elif ads: category = "ads"
+    elif "premium" in pl and quality == "4K": category = "premium_4k"
+    elif "premium" in pl: category = "premium"
+    elif "standard" in pl: category = "standard"
+    elif "basic" in pl: category = "basic"
+    elif "mobile" in pl: category = "mobile"
+    else: category = "other_plan"
+    label = plan or "Unknown plan"
+    if quality and quality.lower() not in label.lower(): label = f"{label} {quality}"
+    if ads and "ads" not in label.lower(): label += " with ads"
+    return {"plan": plan or "Unknown", "quality": quality or "Unknown", "ads": ads,
+            "country": country or "Unknown", "category": category, "plan_label": label}
+
+def empty_summary():
+    return {"valid": 0, "expired": 0, "unknown": 0, "premium": 0, "premium_4k": 0,
+            "ads": 0, "free": 0, "standard": 0, "basic": 0, "mobile": 0,
+            "other_plan": 0, "unknown_plan": 0}
+
 def check_netflix_cookies_text(filename, text):
     """Netflix-only masked verdict for one cookie file's text. No values returned."""
     cookies = parse_cookies(text)
@@ -181,23 +241,39 @@ def check_netflix_cookies_text(filename, text):
         verdict = "expired"
     else:
         verdict = "valid"
+    meta = extract_plan_meta(text, filename)
+    expires = max([c["expires"] for c in nf if c["expires"]] or [None])
     return {"file": filename, "verdict": verdict, "cookies": len(cookies),
             "netflix_cookies": len(nf),
             "expired_netflix_cookies": sum(1 for c in nf if c["expired"]),
-            "masked": nf[:20]}
+            "expires": expires, **meta, "masked": nf[:20]}
 
 def _safe_name(name):
     return os.path.basename(str(name).replace("\\", "/")) or "file"
 
 def _unknown_result(name, error):
     return {"file": _safe_name(name), "verdict": "unknown", "error": error,
-            "cookies": 0, "netflix_cookies": 0, "masked": []}
+            "cookies": 0, "netflix_cookies": 0, "plan": "Unknown", "quality": "Unknown",
+            "ads": None, "country": "Unknown", "category": "unknown_plan",
+            "plan_label": "Unknown plan", "expires": None, "masked": []}
+
+def _add_summary(counts, r, plans, qualities):
+    counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
+    if r["verdict"] == "valid":
+        cat = r.get("category") or "unknown_plan"
+        counts[cat] = counts.get(cat, 0) + 1
+        if cat in ("premium", "premium_4k"):
+            counts["premium"] = counts.get("premium", 0) + (1 if cat == "premium" else 0)
+            # premium = all premium incl 4K for headline counter
+            if cat == "premium_4k": counts["premium"] += 1
+        plans[r.get("plan_label") or "Unknown plan"] = plans.get(r.get("plan_label") or "Unknown plan", 0) + 1
+        qualities[r.get("quality") or "Unknown"] = qualities.get(r.get("quality") or "Unknown", 0) + 1
 
 def _iter_check_entries(items, total):
     """items: iterable of (name, bytes|None, error|None), streamed one by one.
     Yields a progress event per file; returns the masked result dict."""
     results, total_bytes, processed = [], 0, 0
-    counts = {"valid": 0, "expired": 0, "unknown": 0}
+    counts, plans, qualities = empty_summary(), {}, {}
     for name, data, error in items:
         processed += 1
         if error:
@@ -211,22 +287,34 @@ def _iter_check_entries(items, total):
             r = check_netflix_cookies_text(_safe_name(name),
                                            (data or b"").decode("utf-8", "ignore"))
         results.append(r)
-        counts[r["verdict"]] += 1
+        _add_summary(counts, r, plans, qualities)
         yield {"type": "progress", "processed": processed, "total": total,
-               "file": r["file"], "verdict": r["verdict"], "summary": dict(counts)}
-    lines = ["Netflix cookie check (masked, no cookie values)",
-             f"valid={counts['valid']} expired={counts['expired']} unknown={counts['unknown']} total={len(results)}", ""]
+               "file": r["file"], "verdict": r["verdict"], "category": r.get("category"),
+               "plan_label": r.get("plan_label"), "summary": dict(counts),
+               "plan_breakdown": dict(plans)}
+    lines = ["Netflix cookie check — FULL RESULT (masked, no cookie values)",
+             f"total={len(results)} valid={counts['valid']} premium={counts['premium']} "
+             f"premium_4k={counts['premium_4k']} ads={counts['ads']} free={counts['free']} "
+             f"standard={counts['standard']} basic={counts['basic']} mobile={counts['mobile']} "
+             f"unknown_plan={counts['unknown_plan']} expired={counts['expired']} unknown={counts['unknown']}",
+             "plan_breakdown: " + (", ".join(f"{k}={v}" for k, v in sorted(plans.items(), key=lambda x: -x[1])) or "none"),
+             "quality_breakdown: " + (", ".join(f"{k}={v}" for k, v in sorted(qualities.items(), key=lambda x: -x[1])) or "none"),
+             "note: plan/ads shown only when capture metadata is inside the cookie file; "
+             "cookie alone cannot prove live plan.", ""]
     for r in results:
-        lines.append(f"{r['file']} | {r['verdict']} | cookies={r.get('cookies',0)} "
-                     f"netflix={r.get('netflix_cookies',0)}"
+        lines.append(f"{r['file']} | {r['verdict']} | {r.get('category','')} | plan={r.get('plan_label','Unknown plan')} "
+                     f"| quality={r.get('quality','Unknown')} | ads={r.get('ads')} | country={r.get('country','Unknown')} "
+                     f"| cookies={r.get('cookies',0)} netflix={r.get('netflix_cookies',0)}"
                      + (f" | {r['error']}" if r.get("error") else ""))
         for m in r.get("masked", []):
             lines.append(f"  {m['name']} | {m['domain'] or '-'} | {m['value_masked']} | "
                          f"{'expired' if m['expired'] else 'ok'}")
     return {"summary": counts, "total": len(results), "files": results,
+            "plan_breakdown": plans, "quality_breakdown": qualities,
             "results_txt": "\n".join(lines),
-            "note": "valid = Netflix cookie present and not past its expiry date; "
-                    "cookie values are never stored or returned."}
+            "note": "valid = Netflix cookie present and not past expiry. Premium/ads/free/plan "
+                    "counted only from capture metadata inside files; unknown_plan = no plan in file. "
+                    "Cookie values are never stored or returned."}
 
 def _check_entries(entries):
     """Back-compat wrapper: entries list of (name, bytes)."""
@@ -402,7 +490,7 @@ def iter_check_parts(parts):
     returning the merged masked report. Global file budget is bounded."""
     parts = parts[:20]
     total_est = sum(_estimate_upload_files(f, d) for f, d in parts)
-    merged = {"summary": {"valid": 0, "expired": 0, "unknown": 0},
+    merged = {"summary": empty_summary(), "plan_breakdown": {}, "quality_breakdown": {},
               "total": 0, "files": [], "results_txt": ""}
     texts, done_files = [], 0
     for fname, data in parts:
@@ -421,7 +509,8 @@ def iter_check_parts(parts):
                            "processed": done_files + event["processed"],
                            "total": max(total_est, done_files + event["total"]),
                            "file": event["file"], "verdict": event["verdict"],
-                           "summary": {k: merged["summary"][k] + event["summary"][k]
+                           "category": event.get("category"), "plan_label": event.get("plan_label"),
+                           "summary": {k: merged["summary"].get(k, 0) + event["summary"].get(k, 0)
                                        for k in merged["summary"]}}
                 else:
                     yield event
@@ -435,13 +524,17 @@ def iter_check_parts(parts):
                    "verdict": "unknown", "summary": dict(merged["summary"])}
         else:
             for k in merged["summary"]:
-                merged["summary"][k] += r["summary"][k]
+                merged["summary"][k] += r["summary"].get(k, 0)
+            for src, dst in ((r.get("plan_breakdown", {}), merged["plan_breakdown"]),
+                             (r.get("quality_breakdown", {}), merged["quality_breakdown"])):
+                for k, v in src.items(): dst[k] = dst.get(k, 0) + v
             merged["total"] += r["total"]; merged["files"] += r["files"]
             done_files += r["total"]
             texts.append(r["results_txt"])
     merged["results_txt"] = "\n\n".join(texts)
-    merged["note"] = ("valid = Netflix cookie present and not past its expiry "
-                      "date; cookie values are never stored or returned.")
+    merged["note"] = ("valid = Netflix cookie present and not past expiry. Premium/ads/free/plan "
+                      "counted only from capture metadata inside files; unknown_plan = no plan in file. "
+                      "Cookie values are never stored or returned.")
     return merged
 
 def parse_multipart(body, content_type):
@@ -489,6 +582,62 @@ def recheck_link(url):
     except Exception:
         return ("unknown", None)
 
+def _sign_admin_session(exp):
+    secret = (AUTH_SECRET or ADMIN_PANEL_PASSWORD or "no-secret")
+    sig = hmac.new(secret.encode(), f"admin.{exp}".encode(), hashlib.sha256).hexdigest()
+    return f"admin.{exp}.{sig}"
+
+def validate_admin_session(token):
+    try:
+        kind, exp, sig = (token or "").split(".", 2)
+        if kind != "admin" or int(exp) < int(time.time()): return False
+        return hmac.compare_digest(_sign_admin_session(int(exp)).split(".", 2)[2], sig)
+    except Exception:
+        return False
+
+def key_hash(key):
+    return hashlib.sha256((key or "").strip().upper().encode()).hexdigest()
+
+def generate_access_key(label="", days=30, max_uses=1, created_by=None):
+    raw = "NEXA-" + "-".join(secrets.token_hex(2).upper() for _ in range(4))
+    now = int(time.time())
+    expires = now + int(days) * 86400 if int(days) > 0 else None
+    conn = db()
+    cur = conn.execute(
+        "INSERT INTO access_keys(key_hash,key_prefix,label,max_uses,expires_at,created_at,created_by) VALUES(?,?,?,?,?,?,?)",
+        (key_hash(raw), raw[:10], str(label)[:120], max(1, int(max_uses)), expires, now, created_by))
+    conn.commit()
+    return {"id": cur.lastrowid, "key": raw, "label": str(label)[:120],
+            "max_uses": max(1, int(max_uses)), "uses": 0, "expires_at": expires, "revoked": 0}
+
+def list_access_keys():
+    conn = db(); now = int(time.time())
+    rows = conn.execute("SELECT id,key_prefix,label,max_uses,uses,expires_at,revoked,created_at,redeemed_by,redeemed_at FROM access_keys ORDER BY id DESC LIMIT 500").fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["status"] = "revoked" if d["revoked"] else "expired" if d["expires_at"] and d["expires_at"] < now else "used_up" if d["uses"] >= d["max_uses"] else "active"
+        d["key_masked"] = d.pop("key_prefix") + "-****-****"
+        out.append(d)
+    return out
+
+def redeem_access_key(key, user_id=None):
+    conn = db(); now = int(time.time())
+    row = conn.execute("SELECT * FROM access_keys WHERE key_hash=?", (key_hash(key),)).fetchone()
+    if not row: return {"error": "invalid key"}
+    if row["revoked"]: return {"error": "key revoked"}
+    if row["expires_at"] and row["expires_at"] < now: return {"error": "key expired"}
+    if row["uses"] >= row["max_uses"]: return {"error": "key already used"}
+    cur = conn.execute("UPDATE access_keys SET uses=uses+1,redeemed_by=?,redeemed_at=? WHERE id=? AND revoked=0 AND uses<max_uses",
+                       (user_id, now, row["id"]))
+    conn.commit()
+    if cur.rowcount != 1: return {"error": "key already used"}
+    exp = min(row["expires_at"] or now + 30*86400, now + 30*86400)
+    secret = (AUTH_SECRET or ADMIN_PANEL_PASSWORD or "access")
+    sig = hmac.new(secret.encode(), f"access.{row['id']}.{exp}".encode(), hashlib.sha256).hexdigest()
+    return {"ok": True, "access_token": f"access.{row['id']}.{exp}.{sig}", "expires_at": exp,
+            "label": row["label"], "uses_left": row["max_uses"] - row["uses"] - 1}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # no query/cookie logging
         pass
@@ -516,6 +665,13 @@ class Handler(BaseHTTPRequestHandler):
         if payload and payload.get("initData"):
             init = payload["initData"]
         return validate_init_data(init)
+    def is_admin(self, payload=None):
+        if validate_admin_session(self.headers.get("X-Admin-Session", "")):
+            return True
+        if payload and validate_admin_session(payload.get("admin_session", "")):
+            return True
+        user = self.user(payload)
+        return bool(user and user.get("id") in ADMIN_IDS)
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         if path in ("/", "/index.html", "/claim.html", "/favicon.ico") or path.startswith("/assets/"):
@@ -536,12 +692,27 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
         if path == "/healthz":
-            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 3, "upload_progress": True,
+            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 4, "upload_progress": True,
+                               "full_result": True, "admin_panel": True,
                                "max_archive_files": MAX_ARCHIVE_FILES,
                                "max_upload_mb": MAX_UPLOAD_BYTES // (1024*1024),
                                "max_uncompressed_mb": MAX_TOTAL_BYTES // (1024*1024)})
         if path == "/api/services":
             return self.send_json({"services": SERVICES})
+        if path in ("/admin", "/admin.html"):
+            data = (ROOT / "static" / "netpass" / "admin.html").read_bytes()
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
+        if path == "/api/admin/keys":
+            if not self.is_admin(): return self.send_json({"error": "admin unauthorized — open from bot /start signed button or admin login"}, 401)
+            return self.send_json({"keys": list_access_keys(),
+                                   "storage_note": "Keys stored hashed in SQLite. Render free filesystem is ephemeral; keys may reset on redeploy/restart until durable disk/DB is added."})
+        if path == "/api/admin/stats":
+            if not self.is_admin(): return self.send_json({"error": "admin unauthorized"}, 401)
+            keys = list_access_keys()
+            return self.send_json({"keys_total": len(keys),
+                                   "keys_active": sum(1 for k in keys if k["status"] == "active"),
+                                   "keys_used": sum(k["uses"] for k in keys)})
         if path == "/api/links":
             user = self.user()
             if not user: return self.send_json({"error": "unauthorized"}, 401)
@@ -614,6 +785,30 @@ class Handler(BaseHTTPRequestHandler):
                 except StopIteration as done:
                     return self.send_json(done.value)
         payload = self.body_json()
+        if path == "/api/admin/login":
+            if not ADMIN_PANEL_PASSWORD:
+                return self.send_json({"error": "admin password not set on server; open Admin from bot /start signed button"}, 403)
+            if not hmac.compare_digest(str(payload.get("password", "")), ADMIN_PANEL_PASSWORD):
+                return self.send_json({"error": "wrong admin password"}, 401)
+            exp = int(time.time()) + 12 * 3600
+            return self.send_json({"ok": True, "admin_session": _sign_admin_session(exp), "expires_at": exp})
+        if path == "/api/keys/redeem":
+            user0 = self.user(payload)
+            result = redeem_access_key(payload.get("key", ""), user0.get("id") if user0 else None)
+            return self.send_json(result, 400 if "error" in result else 200)
+        if path == "/api/admin/keys":
+            if not self.is_admin(payload): return self.send_json({"error": "admin unauthorized"}, 401)
+            user0 = self.user(payload)
+            count = min(50, max(1, int(payload.get("count") or 1)))
+            keys = [generate_access_key(payload.get("label", ""), int(payload.get("days") or 30),
+                                        int(payload.get("max_uses") or 1),
+                                        user0.get("id") if user0 else None) for _ in range(count)]
+            return self.send_json({"keys": keys, "note": "Plain keys shown once only; stored hashed."})
+        mrev = re.match(r"^/api/admin/keys/(\d+)/revoke$", path)
+        if mrev:
+            if not self.is_admin(payload): return self.send_json({"error": "admin unauthorized"}, 401)
+            conn0 = db(); conn0.execute("UPDATE access_keys SET revoked=1 WHERE id=?", (int(mrev.group(1)),)); conn0.commit()
+            return self.send_json({"ok": True})
         user = self.user(payload)
         if not user: return self.send_json({"error": "unauthorized"}, 401)
         conn = db(); now = int(time.time())
