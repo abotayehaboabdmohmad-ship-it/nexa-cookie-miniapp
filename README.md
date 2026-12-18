@@ -44,3 +44,10 @@ Src-only: My NetPass features + generic Cookie Checker + Save/Manage Links. No o
 - Fix: limits raised to 5000 cookie files/archive+request, 20000 entries, 25MB upload, 2MB/file, 100MB bounded uncompressed; compression-ratio (>200 over 10MB), symlink/encrypted-entry and capped streaming reads as zip-bomb guards. ZIP entries checked one-by-one (no whole-archive load); RAR preflight listing guards before extraction.
 - Progress: `POST /api/check-file?stream=1` NDJSON stage/progress per file (`processed/total`, running valid/expired/unknown) then final masked result; UI bar shows upload % then `Checking file X/Y`. Download results .txt unchanged (masked).
 - Proof: uploaded FREE_Netflix zip locally 872/872, valid 871, expired 1, unknown 0, 872 progress events; healthz version 3.
+
+## Full result + Admin Panel keys (2026-12-18)
+- Full result breakdown: total, valid, premium, premium 4K, ads, free, standard/basic/mobile, unknown plan, expired, unknown; plan + quality breakdown; per-file masked list with filter + pagination (50/page); download full results txt. Example: 5 Premium 4K + 2 Standard with ads shows counter 7, premium 5, 4K 5, ads 2.
+- Plan/ads/free counted only from explicit capture metadata inside cookie files (Plan:/Quality:/Ads: or capture pipe/filename). Cookie alone cannot prove live plan, so files without capture show Unknown plan honestly.
+- Admin Panel: `/admin` on website + 👑 Admin Panel button. Auth: signed bot /start button for ADMIN_IDS (8550198013) or ADMIN_PANEL_PASSWORD env login session. Generate 1-50 keys, label, expiry days, max uses; list masked/status; revoke. Plain key shown once, stored SHA-256 hashed only.
+- User redeem: 🔑 Redeem access key card on main page, `POST /api/keys/redeem`, atomic use count, expiry/revoked/used checks, access token stored in browser.
+- Storage: SQLite `access_keys` table, DB chmod 600. Render free filesystem ephemeral: keys/links may reset on redeploy/restart until paid disk/external DB. Set ADMIN_PANEL_PASSWORD + MINIAPP_AUTH_SECRET in Render env for password login/durable sessions; never in chat/code.
