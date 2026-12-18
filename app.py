@@ -382,7 +382,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
         if path == "/healthz":
-            return self.send_json({"ok": True, "app": "cookie-miniapp"})
+            return self.send_json({"ok": True, "app": "cookie-miniapp", "version": 2, "upload_progress": True})
         if path == "/api/services":
             return self.send_json({"services": SERVICES})
         if path == "/api/links":
@@ -408,8 +408,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
         if path == "/api/check-file":
+            # Stateless masked check: no cookie values stored/returned, so it
+            # must work from the static Telegram menu button too. That button
+            # cannot carry the per-user signed auth from /start, and Render
+            # has no BOT_TOKEN to validate initData. Links stay auth-only.
             user = self.user()
-            if not user: return self.send_json({"error": "unauthorized"}, 401)
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_UPLOAD_BYTES + 1024 * 1024:
                 return self.send_json({"error": "upload too large (10MB limit)"}, 413)
