@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexa Cookie Admin Panel</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>body{font-family:system-ui;background:#0b0b12;color:#fff;margin:0;padding:18px}.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px;margin:14px 0}input,button{width:100%;box-sizing:border-box;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin:6px 0;font-size:16px}button{background:linear-gradient(90deg,#e50914,#7c5cff);font-weight:800;border:0}.row{display:flex;gap:8px}.row>*{flex:1}pre{white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.45);padding:12px;border-radius:12px}.key{border-top:1px solid rgba(255,255,255,.12);padding:10px 0}.pill{display:inline-block;background:rgba(255,255,255,.12);padding:3px 9px;border-radius:99px;font-size:12px}</style></head>
+<body><h1>👑 Admin Panel</h1><p>Generate keys for users. Open this page from bot /start signed button (admin Telegram ID), or admin password login if set on server.</p>
+<div class="card"><h3>Admin login</h3><input id="pass" type="password" placeholder="Admin password (if set)"><button onclick="login()">Login</button><div id="authmsg"></div></div>
+<div class="card"><h3>Generate keys</h3><input id="label" placeholder="Label e.g. buyer / VIP"><div class="row"><input id="count" type="number" value="1" min="1" max="50"><input id="days" type="number" value="30" min="0"><input id="uses" type="number" value="1" min="1"></div>
+<label>count / expiry days (0=no expiry) / max uses</label><button onclick="gen()">Generate key(s)</button><pre id="newkeys">New keys shown once here.</pre></div>
+<div class="card"><h3>Keys</h3><button onclick="load()">Refresh keys</button><div id="keys"></div><p style="opacity:.7">Keys stored hashed. Render free storage is ephemeral — keys may reset on redeploy/restart until durable disk/DB.</p></div>
+<script>
+const tg=window.Telegram&&window.Telegram.WebApp; if(tg){tg.ready();tg.expand();}
+const auth=new URLSearchParams(location.search).get("auth")||localStorage.getItem("miniapp_auth")||"";
+if(auth)localStorage.setItem("miniapp_auth",auth);
+let adminSession=localStorage.getItem("admin_session")||"";
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function headers(){return {"Content-Type":"application/json","X-Miniapp-Auth":auth,"X-Telegram-Init-Data":tg?tg.initData||"":"","X-Admin-Session":adminSession}}
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{...headers(),...(o.headers||{})}});const t=await r.text();try{return JSON.parse(t)}catch(e){return{error:t}}}
+async function login(){const d=await api("/api/admin/login",{method:"POST",body:JSON.stringify({password:$("pass").value})});
+ if(d.admin_session){adminSession=d.admin_session;localStorage.setItem("admin_session",adminSession);$("authmsg").textContent="✅ Admin login ok";load();}
+ else $("authmsg").textContent="❌ "+(d.error||"login failed");}
+async function gen(){const d=await api("/api/admin/keys",{method:"POST",body:JSON.stringify({label:$("label").value,count:+$("count").value,days:+$("days").value,max_uses:+$("uses").value,auth})});
+ if(d.error){$("newkeys").textContent="❌ "+d.error;return;}
+ $("newkeys").textContent=d.keys.map(k=>k.key+"  | label="+(k.label||"-")+" uses="+k.max_uses+" expires="+(k.expires_at?new Date(k.expires_at*1000).toLocaleString():"never")).join("\n")+"\n\nCopy now — shown once only.";load();}
+async function revoke(id){if(!confirm("Revoke key #"+id+"?"))return;await api("/api/admin/keys/"+id+"/revoke",{method:"POST",body:JSON.stringify({auth})});load();}
+async function load(){const d=await api("/api/admin/keys");
+ if(d.error){$("keys").innerHTML="❌ "+esc(d.error);return;}
+ $("keys").innerHTML=(d.keys||[]).map(k=>`<div class="key"><b>#${k.id} ${esc(k.key_masked)}</b> <span class="pill">${esc(k.status)}</span><br>label=${esc(k.label||"-")} uses=${k.uses}/${k.max_uses} expires=${k.expires_at?new Date(k.expires_at*1000).toLocaleString():"never"}<br><button onclick="revoke(${k.id})">Revoke</button></div>`).join("")||"No keys yet.";}
+load();
+</script></body></html>
