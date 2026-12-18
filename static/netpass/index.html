@@ -120,14 +120,16 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
         </button>
 
+        <button type="button" id="loginBtn" data-action="login" aria-label="Login" class="group inline-flex items-center gap-2 rounded-full border border-[#e50914]/60 bg-[#e50914]/20 px-3 py-2 text-xs font-bold text-white backdrop-blur transition hover:bg-[#e50914]/35 sm:px-4 sm:text-sm">🔑 <span>Login</span></button>
+
         <button type="button" data-action="seller" aria-label="Seller" class="group inline-flex items-center gap-2 rounded-full border border-muse-500/20 bg-white/5 px-2.5 py-2 text-xs font-medium text-white/70 backdrop-blur transition hover:border-muse-400/50 hover:text-white min-[440px]:px-3 sm:px-4 sm:text-sm">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muse-400"><path d="m18 16 4-4-4-4"></path><path d="m6 8-4 4 4 4"></path><path d="m14.5 4-5 16"></path></svg>
-          <span class="hidden min-[440px]:inline" data-t="seller">Seller</span>
+          <span data-t="seller">Seller</span>
         </button>
 
         <button type="button" data-action="admin" aria-label="Admin" class="group inline-flex items-center gap-2 rounded-full border border-muse-500/20 bg-white/5 px-2.5 py-2 text-xs font-medium text-white/70 backdrop-blur transition hover:border-muse-400/50 hover:text-white min-[440px]:px-3 sm:px-4 sm:text-sm">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muse-400"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          <span class="hidden min-[440px]:inline" data-t="admin">Admin</span>
+          <span data-t="admin">Admin</span>
         </button>
       </div>
     </header>
@@ -239,9 +241,9 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ticket text-muse-400"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2"></path><path d="M13 17v2"></path><path d="M13 11v2"></path></svg><span data-t="cdkKeyLabel">Access Key</span>
             </label>
             <input id="promo-code" type="text" placeholder="Enter your access key" autocomplete="off" autocorrect="off" spellcheck="false" class="neon-input relative z-10 w-full rounded-full border border-muse-500/15 bg-black/40 px-5 py-4 text-center font-mono text-lg tracking-[0.12em] text-white input-flame placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-white/30 transition focus:outline-none sm:text-xl">
-            <button id="revealBtn" type="submit" disabled class="glass-reveal group relative z-10 mx-auto mt-6 flex w-full items-center justify-center gap-3 rounded-full px-6 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed">
+            <button id="revealBtn" type="submit" class="glass-reveal group relative z-10 mx-auto mt-6 flex w-full items-center justify-center gap-3 rounded-full px-6 py-4 text-lg font-semibold text-white disabled:cursor-not-allowed">
               <span class="glass-reveal-shine" aria-hidden="true"></span>
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check text-[#ff6b74]"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span data-t="verifyButtonLabel">Reveal My Access</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right text-[#ff6b74] transition-transform group-hover:translate-x-1"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check text-[#ff6b74]"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span data-t="verifyButtonLabel">Login — Reveal My Access</span><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-right text-[#ff6b74] transition-transform group-hover:translate-x-1"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
             </button>
             <div class="relative z-10 mt-5 flex items-center justify-center gap-2 text-xs text-white/40">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-lock text-muse-400/70"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span data-t="step1FooterNote">Your access card appears instantly after verification</span>
@@ -404,7 +406,7 @@
     </footer>
   </div>
 </div>
-<script src="assets/js/config.js?v=10"></script>
-<script src="assets/js/app.js?v=10"></script>
-<script src="assets/js/miniapp.js?v=4"></script></body>
+<script src="assets/js/config.js?v=11"></script>
+<script src="assets/js/app.js?v=11"></script>
+<script src="assets/js/miniapp.js?v=5"></script></body>
 </html>
