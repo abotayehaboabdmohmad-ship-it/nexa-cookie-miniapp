@@ -1,4 +1,4 @@
-﻿/* NetPass clone — editable site content and local key registry. */
+/* NetPass clone — editable site content and local key registry. */
 window.NETPASS_CONFIG = {
   site: {
     name: "My NetPass",
@@ -38,7 +38,7 @@ window.NETPASS_CONFIG = {
     step1Description: "Enter the access key provided to you to reveal your access card.",
     cdkKeyLabel: "Access Key",
     cdkKeyPlaceholder: "Enter your access key",
-    verifyButtonLabel: "Reveal My Access",
+    verifyButtonLabel: "Login — Reveal My Access",
     verifyingLabel: "Verifying...",
     step1FooterNote: "Your access card appears instantly after verification",
     errorEmptyKey: "Please enter your access key.",
@@ -187,7 +187,7 @@ window.NETPASS_CONFIG = {
     sellerNoticeTitle: "Seller Panel",
     sellerNoticeBody: "The seller panel is not connected in this local clone.",
     adminNoticeTitle: "Admin Panel",
-    adminNoticeBody: "The admin panel is not connected in this local clone.",
+    adminNoticeBody: "Opening admin panel…",
     closeLabel: "Close",
     // card action toast
     copiedSecret: "Secret number copied.",
