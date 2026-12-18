@@ -206,7 +206,20 @@ class Handler(BaseHTTPRequestHandler):
         return validate_init_data(init)
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
-        if path in ("/", "/index.html"):
+        if path in ("/", "/index.html", "/claim.html", "/favicon.ico") or path.startswith("/assets/"):
+            rel = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
+            target = (ROOT / "static" / "netpass" / rel).resolve()
+            base = (ROOT / "static" / "netpass").resolve()
+            if base not in target.parents and target != base or not target.is_file():
+                return self.send_json({"error": "not found"}, 404)
+            data = target.read_bytes()
+            ctype = {".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",
+                     ".js":"text/javascript; charset=utf-8",".json":"application/json",
+                     ".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",
+                     ".webp":"image/webp",".ico":"image/x-icon"}.get(target.suffix.lower(), "application/octet-stream")
+            self.send_response(200); self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
+        if path == "/cookie":
             data = (ROOT / "static" / "index.html").read_bytes()
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
