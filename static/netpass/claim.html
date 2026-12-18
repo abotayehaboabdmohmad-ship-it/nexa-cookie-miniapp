@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" class="protect-media" style="color-scheme: dark;">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0506">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <title>Claim Ready — My NetPass</title>
+  <link rel="stylesheet" href="assets/css/site.css?v=3">
+  <link rel="stylesheet" href="assets/css/custom.css?v=3">
+</head>
+<body>
+<div class="reference-redeem relative isolate min-h-screen w-full overflow-x-clip text-white">
+  <div class="pointer-events-none fixed inset-0 -z-10 bg-[#050505]">
+    <div class="aurora-blob absolute -top-40 -left-32 h-[38rem] w-[38rem] rounded-full" style="background: radial-gradient(circle, rgba(178, 7, 16, 0.3), transparent 70%);"></div>
+    <div class="aurora-blob absolute top-1/3 -right-40 h-[36rem] w-[36rem] rounded-full" style="background: radial-gradient(circle, rgba(131, 6, 12, 0.22), transparent 70%);"></div>
+  </div>
+  <main class="mx-auto flex min-h-screen max-w-2xl flex-col items-center justify-center px-5 py-10">
+    <section class="cx-shell relative w-full overflow-hidden rounded-[32px] px-5 pb-7 pt-9 text-center sm:px-8 sm:pb-9 sm:pt-10">
+      <span class="cx-edge" aria-hidden="true"></span>
+      <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-[22px] cx-glass">
+        <img src="assets/img/icon-3d-web.webp" alt="" class="h-14 w-14 object-contain" draggable="false">
+      </div>
+      <span class="cx-ready mt-5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide">
+        <span class="h-2 w-2 rounded-full bg-emerald-400"></span>Ready
+      </span>
+      <h1 id="claimTitle" class="mt-3 font-display text-2xl font-bold leading-tight cx-t1 sm:text-[28px]">Your <span class="text-[#ff2a3a]">claim link</span></h1>
+      <p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed cx-t2">This is the local receipt for your claim. Keep this access key private.</p>
+      <div class="cx-rule my-6" aria-hidden="true"></div>
+      <dl class="grid gap-3 text-left">
+        <div class="cx-usage flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <dt class="text-xs font-semibold uppercase tracking-[0.14em] cx-t3">Device</dt>
+          <dd id="claimDevice" class="text-sm font-semibold cx-t1">—</dd>
+        </div>
+        <div class="cx-usage flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <dt class="text-xs font-semibold uppercase tracking-[0.14em] cx-t3">Access key</dt>
+          <dd id="claimKey" class="min-w-0 break-all font-mono text-sm font-semibold cx-t1">—</dd>
+        </div>
+        <div class="cx-usage flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <dt class="text-xs font-semibold uppercase tracking-[0.14em] cx-t3">Link expires (UTC)</dt>
+          <dd id="claimExp" class="text-sm font-semibold cx-t1">—</dd>
+        </div>
+        <div class="cx-usage flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <dt class="text-xs font-semibold uppercase tracking-[0.14em] cx-t3">Ends in</dt>
+          <dd id="claimCountdown" class="font-display text-lg font-bold tabular-nums cx-t1">—</dd>
+        </div>
+      </dl>
+      <p id="claimNote" class="mt-5 text-xs cx-t3"></p>
+      <a href="index.html" class="cx-cta mx-auto mt-6 inline-flex w-full max-w-[360px] items-center justify-center gap-2 rounded-full px-6 py-4 text-base font-semibold text-white">Back to My NetPass</a>
+    </section>
+    <p class="mt-5 text-center text-xs text-white/30">Built by ☠ SYSTEM BREACHED ☠ —◥꧁ SHΔDØW HΛCKΞR ꧂◤</p>
+  </main>
+</div>
+<script>
+(function () {
+  var LABELS = { mobile: "Mobile", tv: "TV", pc: "PC" };
+  var q = new URLSearchParams(location.search);
+  function get(name) { return q.get(name) || ""; }
+  function set(id, value) { var el = document.getElementById(id); if (el) el.textContent = value; }
+  var deviceKey = get("d").toLowerCase();
+  var device = LABELS[deviceKey] || "Mobile";
+  var key = get("k").toUpperCase();
+  var exp = Number(get("exp"));
+  set("claimDevice", device);
+  set("claimKey", key || "—");
+  document.getElementById("claimTitle").innerHTML = 'Your <span class="text-[#ff2a3a]">' + device + ' link</span>';
+  if (exp > 0) {
+    try {
+      set("claimExp", new Date(exp).toLocaleString("en-US", { timeZone: "UTC", hour12: false, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    } catch (e) { set("claimExp", new Date(exp).toISOString()); }
+  }
+  var note = document.getElementById("claimNote");
+  var countdown = document.getElementById("claimCountdown");
+  var timer = null;
+  function tick() {
+    if (!(exp > 0)) { set("claimCountdown", "Expired"); return; }
+    var ms = exp - Date.now();
+    if (ms <= 0) {
+      set("claimCountdown", "Expired");
+      if (timer) { clearInterval(timer); timer = null; }
+      if (note) note.textContent = "This local link has expired. Return to your card and claim again.";
+      return;
+    }
+    var s = Math.floor(ms / 1000);
+    set("claimCountdown", String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"));
+  }
+  tick();
+  if (exp > Date.now()) timer = setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
