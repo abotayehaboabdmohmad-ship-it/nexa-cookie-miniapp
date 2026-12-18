@@ -286,7 +286,12 @@
 <p style="text-align:center;opacity:.7">Check cookies masked, save/manage links, tags, status, export.</p>
 <div class="cm-card"><label>Service</label><select id="cm-service"></select>
 <label>Cookies (Netscape / JSON / Cookie header)</label><textarea id="cm-cookies" placeholder="Paste cookies here… values stay masked"></textarea>
-<button class="cm-primary" onclick="cmCheck()">⚡ Check cookies</button><pre id="cm-result">Ready.</pre></div>
+<button class="cm-primary" onclick="cmCheck()">⚡ Check cookies</button>
+<label>Or upload Netflix cookie files (ZIP / RAR / TXT / JSON)</label>
+<input id="cm-files" type="file" multiple accept=".zip,.rar,.txt,.json,.cookie">
+<button class="cm-primary" onclick="cmCheckFiles()">📁 Check uploaded files</button>
+<div class="cm-row"><button onclick="cmDownloadResults()">⬇️ Download results (.txt)</button></div>
+<pre id="cm-result">Ready.</pre></div>
 <div class="cm-card"><h3>➕ Save link</h3><label>Title</label><input id="cm-title" placeholder="My link">
 <label>URL</label><input id="cm-url" placeholder="https://…"><label>Tags</label><input id="cm-tags" placeholder="netflix, hits, tv">
 <label>Note</label><input id="cm-note" placeholder="Optional note"><button class="cm-primary" onclick="cmSave()">Save link</button></div>
