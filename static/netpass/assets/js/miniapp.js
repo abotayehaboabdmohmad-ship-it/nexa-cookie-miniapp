@@ -53,5 +53,27 @@
     const r = await fetch("/api/export",{headers}); const blob=await r.blob();
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="links.txt"; a.click();
   };
+  let lastResultsTxt = "";
+  window.cmCheckFiles = async function(){
+    const input = $("cm-files");
+    if(!input.files.length){ alert("Choose ZIP/RAR/TXT/JSON file(s) first"); return; }
+    $("cm-result").textContent = "Checking files…";
+    const fd = new FormData();
+    for(const f of input.files) fd.append("files", f);
+    const r = await fetch("/api/check-file", {method:"POST", body:fd,
+      headers:{"X-Telegram-Init-Data":initData, "X-Miniapp-Auth":auth}});
+    const d = await r.json().catch(()=>({error:"bad response"}));
+    if(d.error){ $("cm-result").textContent = d.error; return; }
+    lastResultsTxt = d.results_txt || "";
+    $("cm-result").textContent =
+      `✅ valid ${d.summary.valid} • ⌛ expired ${d.summary.expired} • ❔ unknown ${d.summary.unknown} • total ${d.total}\n${d.note||""}\n\n` +
+      (d.files||[]).map(f=>`${f.file} | ${f.verdict} | cookies=${f.cookies} netflix=${f.netflix_cookies}${f.error?" | "+f.error:""}`).join("\n");
+  };
+  window.cmDownloadResults = function(){
+    if(!lastResultsTxt){ alert("Check files first"); return; }
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([lastResultsTxt],{type:"text/plain"}));
+    a.download="netflix_cookie_results.txt"; a.click();
+  };
   loadServices(); cmLoad();
 })();
