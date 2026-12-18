@@ -358,13 +358,42 @@
     setView("loading");
     state.key = k;
     setTimeout(function () {
-      if (btn) { btn.innerHTML = btnHtml; btn.disabled = false; }
       var rec = resolveKey(k);
-      if (!rec) {
-        showError(C.errorVerifyTitle, C.errorVerifyFailed, true);
+      if (rec) {
+        if (btn) { btn.innerHTML = btnHtml; btn.disabled = false; }
+        openCard(rec);
         return;
       }
-      openCard(rec);
+      // Admin-panel generated keys: redeem on server, then open the
+      // original src access card + save under My Keys.
+      var tg = window.Telegram && window.Telegram.WebApp;
+      var auth = new URLSearchParams(location.search).get("auth") || "";
+      try { auth = auth || localStorage.getItem("miniapp_auth") || ""; } catch (e) {}
+      fetch("/api/keys/redeem", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({key: k, auth: auth, initData: tg ? tg.initData || "" : ""})
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (btn) { btn.innerHTML = btnHtml; btn.disabled = false; }
+        if (!d || d.error || !d.ok) {
+          showError(C.errorVerifyTitle, (d && d.error) || C.errorVerifyFailed, true);
+          return;
+        }
+        try { localStorage.setItem("access_token", d.access_token || ""); } catch (e) {}
+        var now = Date.now();
+        var exp = d.expires_at ? d.expires_at * 1000 : now + 30 * DAY;
+        var rec2 = {
+          key: k, activatedAt: now, expiresAt: exp,
+          planDays: Math.max(1, Math.round((exp - now) / DAY)),
+          secretNumber: k, securityCode: "•••",
+          claimCycle: 0, claimUsed: 0
+        };
+        saveRecord(rec2);
+        openCard(rec2);
+      }).catch(function () {
+        if (btn) { btn.innerHTML = btnHtml; btn.disabled = false; }
+        showError(C.errorVerifyTitle, C.errorNetwork || C.errorVerifyFailed, true);
+      });
     }, 650);
   }
 
@@ -1580,10 +1609,15 @@
         }, 1600);
       } else if (act === "toggle-payment") {
         togglePaymentTutorial();
+      } else if (act === "login") {
+        setView("form");
+        var form = $("#keyForm"), input = $("#promo-code");
+        if (form) form.scrollIntoView({behavior: "smooth", block: "center"});
+        if (input) setTimeout(function () { input.focus(); }, 350);
       } else if (act === "seller") {
         openModal(C.sellerNoticeTitle, C.sellerNoticeBody);
       } else if (act === "admin") {
-        openModal(C.adminNoticeTitle, C.adminNoticeBody);
+        location.href = "/admin" + location.search;
       }
     });
 
@@ -1641,7 +1675,7 @@
         var pos = input.selectionStart;
         input.value = input.value.toUpperCase();
         try { input.setSelectionRange(pos, pos); } catch (e) {}
-        btn.disabled = !input.value.trim();
+        btn.disabled = false;
       });
     }
     var form = $("#keyForm");
