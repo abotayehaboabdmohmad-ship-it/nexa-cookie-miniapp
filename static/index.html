@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cookie Checker</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0b1020;--card:#151b31;--text:#f4f6ff;--muted:#9aa6c7;--acc:#7c5cff;--acc2:#00d4ff;--ok:#2ee59d;--bad:#ff5c7a;--line:#26304f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 20% -10%,#2a1b6b,transparent),var(--bg);color:var(--text)}
+.wrap{max-width:720px;margin:auto;padding:18px 14px 92px}h1{font-size:28px;margin:6px 0 2px}.sub{color:var(--muted);margin-bottom:16px}
+.card{background:linear-gradient(180deg,#18203a,#12182c);border:1px solid var(--line);border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 12px 30px #0006}
+label{font-size:13px;color:var(--muted);display:block;margin:10px 0 6px}
+input,select,textarea{width:100%;background:#0d1326;color:var(--text);border:1px solid var(--line);border-radius:14px;padding:13px;font-size:16px;outline:none}
+textarea{min-height:130px;resize:vertical}button{border:0;border-radius:14px;padding:13px 16px;font-weight:700;cursor:pointer}
+.primary{background:linear-gradient(90deg,var(--acc),var(--acc2));color:white;width:100%;margin-top:14px}
+.ghost{background:#1d2745;color:var(--text)}.danger{background:#3a1622;color:#ffb3c1}.small{padding:9px 11px;font-size:13px}
+.row{display:flex;gap:10px}.row>*{flex:1}.tabs{position:fixed;left:0;right:0;bottom:0;background:#0d1326ee;backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:center;gap:8px;padding:10px}
+.tabs button{background:transparent;color:var(--muted);flex:1;max-width:170px}.tabs button.on{background:#1d2745;color:white}
+.hidden{display:none}.pill{display:inline-block;padding:4px 9px;border-radius:999px;background:#1d2745;color:var(--muted);font-size:12px;margin:2px}
+.alive{color:var(--ok)}.dead,.blocked{color:var(--bad)}.linktitle{font-weight:800;word-break:break-word}.url{color:var(--muted);font-size:13px;word-break:break-all}
+pre{white-space:pre-wrap;word-break:break-word;background:#0d1326;border:1px solid var(--line);padding:12px;border-radius:14px}
+</style></head><body><div class="wrap">
+<h1>🍪 Cookie Checker</h1><div class="sub">Check cookies • Save links • Manage everything</div>
+
+<section id="tab-check">
+ <div class="card"><label>Service</label><select id="service"></select>
+ <label>Cookies (Netscape / JSON / Cookie header)</label>
+ <textarea id="cookies" placeholder="Paste cookies here… values stay masked in results"></textarea>
+ <button class="primary" onclick="checkCookies()">⚡ Check cookies</button>
+ <pre id="result">Ready.</pre></div>
+</section>
+
+<section id="tab-links" class="hidden">
+ <div class="card"><h3 style="margin-top:0">➕ Save link</h3>
+ <label>Title</label><input id="title" placeholder="My link">
+ <label>URL</label><input id="url" placeholder="https://…">
+ <label>Tags (comma separated)</label><input id="tags" placeholder="netflix, hits, tv">
+ <label>Note</label><input id="note" placeholder="Optional note">
+ <button class="primary" onclick="saveLink()">Save link</button></div>
+ <div class="card"><div class="row"><input id="search" placeholder="Search links/tags…" oninput="loadLinks()">
+ <button class="ghost" onclick="exportLinks()">Export</button></div><div id="links"></div></div>
+</section>
+
+<section id="tab-help" class="hidden"><div class="card">
+<h3 style="margin-top:0">How it works</h3>
+<p class="sub">Paste cookies to parse/check safely. Cookie values are masked and not stored. Save download/result links with tags, recheck status, edit, delete, search and export.</p>
+<p><span class="pill">Telegram auth</span><span class="pill">Per-user links</span><span class="pill">Masked cookies</span><span class="pill">Mobile UI</span></p>
+</div></section>
+</div>
+<nav class="tabs">
+<button id="b-check" class="on" onclick="tab('check')">🍪 Check</button>
+<button id="b-links" onclick="tab('links')">🔗 Links</button>
+<button id="b-help" onclick="tab('help')">ℹ️ Help</button>
+</nav>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const initData=tg?.initData||"";
+const auth=new URLSearchParams(location.search).get("auth")||localStorage.getItem("miniapp_auth")||""; if(auth)localStorage.setItem("miniapp_auth",auth);
+const headers={"Content-Type":"application/json","X-Telegram-Init-Data":initData,"X-Miniapp-Auth":auth};
+function tab(n){["check","links","help"].forEach(x=>{document.getElementById("tab-"+x).classList.toggle("hidden",x!==n);document.getElementById("b-"+x).classList.toggle("on",x===n)});if(n==="links")loadLinks()}
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{...headers,...(opt.headers||{})}});const t=await r.text();try{return JSON.parse(t)}catch{return t}}
+async function loadServices(){const d=await api("/api/services");service.innerHTML=d.services.map(s=>`<option>${s}</option>`).join("")}
+async function checkCookies(){result.textContent="Checking…";const d=await api("/api/check",{method:"POST",body:JSON.stringify({service:service.value,cookies:cookies.value,initData,auth})});
+ result.textContent=`${d.verdict||"error"} • ${d.service||""}\n${d.summary||d.error||""}\n\n`+(d.cookies||[]).map(c=>`${c.name} | ${c.domain||"-"} | ${c.value_masked} | ${c.expired?"expired":"ok"}`).join("\n")}
+async function saveLink(){const d=await api("/api/links",{method:"POST",body:JSON.stringify({title:title.value,url:url.value,tags:tags.value,note:note.value,initData,auth})});
+ if(d.error)return alert(d.error);title.value=url.value=tags.value=note.value="";loadLinks()}
+async function loadLinks(){const d=await api("/api/links?q="+encodeURIComponent(search.value));
+ links.innerHTML=(d.links||[]).map(l=>`<div class="card"><div class="linktitle">${esc(l.title)}</div><div class="url">${esc(l.url)}</div>
+ <div>${(l.tags||"").split(",").filter(Boolean).map(t=>`<span class="pill">${esc(t.trim())}</span>`).join("")}
+ <span class="pill ${esc(l.status)}">${esc(l.status)}${l.http_status?" "+l.http_status:""}</span></div>
+ <div class="row" style="margin-top:10px"><button class="ghost small" onclick="openLink('${encodeURIComponent(l.url)}')">Open</button>
+ <button class="ghost small" onclick="recheck(${l.id})">Recheck</button>
+ <button class="ghost small" onclick="editLink(${l.id},'${encodeURIComponent(l.title)}','${encodeURIComponent(l.url)}','${encodeURIComponent(l.tags||"")}')">Edit</button>
+ <button class="danger small" onclick="delLink(${l.id})">Delete</button></div></div>`).join("")||"<p class='sub'>No links yet.</p>"}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function openLink(u){const url=decodeURIComponent(u);tg?.openLink?tg.openLink(url):window.open(url,"_blank")}
+async function recheck(id){await api(`/api/links/${id}/recheck`,{method:"POST",body:JSON.stringify({initData,auth})});loadLinks()}
+async function delLink(id){if(confirm("Delete link?")){await api(`/api/links/${id}`,{method:"DELETE"});loadLinks()}}
+async function editLink(id,t,u,tagsEnc){const title2=prompt("Title",decodeURIComponent(t));if(title2===null)return;
+ const url2=prompt("URL",decodeURIComponent(u));if(url2===null)return;
+ const tags2=prompt("Tags",decodeURIComponent(tagsEnc));if(tags2===null)return;
+ await api(`/api/links/${id}`,{method:"POST",body:JSON.stringify({title:title2,url:url2,tags:tags2,initData,auth})});loadLinks()}
+async function exportLinks(){const r=await fetch("/api/export",{headers});const blob=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="links.txt";a.click()}
+loadServices();
+</script></body></html>
