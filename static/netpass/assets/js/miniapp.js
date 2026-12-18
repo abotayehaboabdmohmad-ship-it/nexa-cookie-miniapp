@@ -55,7 +55,45 @@
     const r = await fetch("/api/export",{headers}); const blob=await r.blob();
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="links.txt"; a.click();
   };
-  let lastResultsTxt = "";
+  let lastResultsTxt = "", lastFiles = [], cmPage = 0;
+  window.cmPage = 0;
+  function stat(label, value){ return `<div class="cm-stat"><b>${value||0}</b>${esc(label)}</div>`; }
+  window.cmRenderSummary = function(d){
+    const s=d.summary||{};
+    $("cm-summary").innerHTML = `<div class="cm-grid">`+
+      stat("📦 Total", d.total)+stat("✅ Valid", s.valid)+stat("👑 Premium", s.premium)+
+      stat("🎬 Premium 4K", s.premium_4k)+stat("📺 With Ads", s.ads)+stat("🆓 Free", s.free)+
+      stat("⭐ Standard", s.standard)+stat("🔹 Basic", s.basic)+stat("❓ Unknown plan", s.unknown_plan)+
+      stat("⌛ Expired", s.expired)+stat("❔ Unknown", s.unknown)+`</div>`+
+      `<div class="cm-card"><b>Plan breakdown</b><br>`+
+      (Object.entries(d.plan_breakdown||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="cm-pill">${esc(k)}: ${v}</span>`).join("")||"No plan metadata in files")+
+      `<br><b>Quality</b><br>`+
+      (Object.entries(d.quality_breakdown||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="cm-pill">${esc(k)}: ${v}</span>`).join("")||"-")+
+      `<p style="opacity:.75">${esc(d.note||"")}</p></div>`;
+  };
+  window.cmRenderFiles = function(page){
+    const filter=($("cm-filter")||{}).value||"";
+    let files=lastFiles.filter(f=>!filter || f.verdict===filter || f.category===filter ||
+      (filter==="premium" && (f.category==="premium"||f.category==="premium_4k")));
+    const per=50, pages=Math.max(1,Math.ceil(files.length/per));
+    cmPage=window.cmPage=Math.max(0,Math.min(page||0,pages-1));
+    const slice=files.slice(cmPage*per,cmPage*per+per);
+    $("cm-files-list").innerHTML = `<p>Showing ${slice.length} of ${files.length} • page ${cmPage+1}/${pages}</p>`+
+      slice.map(f=>`<div class="cm-file"><b>${esc(f.file)}</b><br>`+
+        `<span class="cm-pill">${esc(f.verdict)}</span><span class="cm-pill">${esc(f.category||"")}</span>`+
+        `<span class="cm-pill">Plan: ${esc(f.plan_label||"Unknown plan")}</span>`+
+        `<span class="cm-pill">Quality: ${esc(f.quality||"Unknown")}</span>`+
+        `<span class="cm-pill">Ads: ${f.ads===null||f.ads===undefined?"unknown":f.ads?"yes":"no"}</span>`+
+        `<span class="cm-pill">Country: ${esc(f.country||"Unknown")}</span>`+
+        `<span class="cm-pill">cookies=${f.cookies} netflix=${f.netflix_cookies}</span>`+
+        (f.error?`<br>⚠️ ${esc(f.error)}`:"")+`</div>`).join("");
+  };
+  window.cmRedeem = async function(){
+    const d=await api("/api/keys/redeem",{method:"POST",body:JSON.stringify({key:$("cm-key").value,initData,auth})});
+    if(d.error){ $("cm-key-msg").textContent="❌ "+d.error; return; }
+    localStorage.setItem("access_token", d.access_token);
+    $("cm-key-msg").textContent=`✅ Access active until ${new Date(d.expires_at*1000).toLocaleString()} • uses left ${d.uses_left}`;
+  };
   const fmtBytes = n => n<1024 ? n+" B" : n<1048576 ? (n/1024).toFixed(1)+" KB" : (n/1048576).toFixed(2)+" MB";
   function setProgress(pct, text){
     const box=$("cm-progress"), bar=$("cm-progress-bar"), label=$("cm-progress-text");
@@ -139,18 +177,20 @@
         return;
       }
       lastResultsTxt = d.results_txt || "";
+      lastFiles = d.files || [];
       const secs=((Date.now()-started)/1000).toFixed(1);
-      setProgress(100, `✅ Done in ${secs}s • valid ${d.summary.valid} • expired ${d.summary.expired} • unknown ${d.summary.unknown}`);
+      setProgress(100, `✅ Done in ${secs}s • total ${d.total} • valid ${d.summary.valid} • premium ${d.summary.premium||0} • 4K ${d.summary.premium_4k||0} • ads ${d.summary.ads||0} • free ${d.summary.free||0} • expired ${d.summary.expired} • unknown ${d.summary.unknown}`);
+      cmRenderSummary(d); cmRenderFiles(0);
       $("cm-result").textContent =
-        `✅ valid ${d.summary.valid} • ⌛ expired ${d.summary.expired} • ❔ unknown ${d.summary.unknown} • total ${d.total}\n${d.note||""}\n\n` +
-        (d.files||[]).slice(0,2000).map(f=>`${f.file} | ${f.verdict} | cookies=${f.cookies} netflix=${f.netflix_cookies}${f.error?" | "+f.error:""}`).join("\n");
+        `FULL RESULT\nTotal ${d.total} • Valid ${d.summary.valid} • Premium ${d.summary.premium||0} • Premium 4K ${d.summary.premium_4k||0} • Ads ${d.summary.ads||0} • Free ${d.summary.free||0} • Unknown plan ${d.summary.unknown_plan||0} • Expired ${d.summary.expired} • Unknown ${d.summary.unknown}\n`+
+        `Plans: ${Object.entries(d.plan_breakdown||{}).map(([k,v])=>k+"="+v).join(", ")||"none"}\n${d.note||""}\n\nUse filter + Prev/Next above for every file, or Download full results.`;
     };
     let ndjsonBuf="", ndjsonResult=null, ndjsonError="";
     const handleEvent = ev => {
       if(ev.type==="progress"){
         const pct = ev.total ? Math.round(ev.processed/ev.total*100) : 0;
         setProgress(82 + Math.min(17, Math.round(pct*0.17)),
-          `Checking file ${ev.processed}/${ev.total} (${pct}%) • ${ev.file} • valid ${ev.summary.valid} • expired ${ev.summary.expired} • unknown ${ev.summary.unknown}`);
+          `Checking file ${ev.processed}/${ev.total} (${pct}%) • ${ev.file} • valid ${ev.summary.valid} • premium ${ev.summary.premium||0} • 4K ${ev.summary.premium_4k||0} • ads ${ev.summary.ads||0} • free ${ev.summary.free||0} • expired ${ev.summary.expired} • unknown ${ev.summary.unknown}`);
         btn.textContent=`🔍 Checking ${ev.processed}/${ev.total}…`;
       } else if(ev.type==="stage"){
         setProgress(82, ev.stage==="extracting" ? `Extracting ${ev.file}…` : `Checking ${ev.total} file(s) in ${ev.file}…`);
